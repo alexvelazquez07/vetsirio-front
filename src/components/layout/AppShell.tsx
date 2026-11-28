@@ -4,6 +4,7 @@ import { Outlet, useLocation } from "react-router-dom";
 
 import { ProveedorSalida } from "@/features/auth/salida.store";
 import { BannerTrial } from "@/features/subscription/BannerTrial";
+import { BienvenidaSesion } from "./BienvenidaSesion";
 import { SidebarDesktop, SidebarMovil } from "./Sidebar";
 import { TopBar } from "./TopBar";
 
@@ -72,6 +73,9 @@ function Estructura() {
         />
 
         <BannerTrial />
+
+        {/* Saludo posterior al login. */}
+        <BienvenidaSesion />
 
         <Box
           as="main"
