@@ -119,10 +119,58 @@ export interface RespuestaPerfil {
   estadoSuscripcion: EstadoSuscripcion;
 }
 
+/** Veterinaria tal como la incluye POST /auth/login: sólo lo que pinta la UI. */
+export type VeterinariaSesion = Pick<
+  Veterinaria,
+  | "id"
+  | "nombreComercial"
+  | "ruc"
+  | "colorPrimario"
+  | "logoUrl"
+  | "plan"
+  | "maxUsuarios"
+  | "moneda"
+>;
+
+/**
+ * Usuario tal como lo devuelve POST /auth/login.
+ *
+ * No es el `Usuario` completo de `/auth/me`: el login no envía especialidad,
+ * color de agenda, días de trabajo ni último acceso.
+ */
+export interface UsuarioSesion {
+  id: number;
+  nombre: string;
+  apellido: string;
+  email: string;
+  telefono: string | null;
+  fotoUrl: string | null;
+  debeCambiarPassword: boolean;
+  rol: Rol;
+  veterinaria: VeterinariaSesion;
+}
+
+/**
+ * Estado de suscripción tal como lo devuelve POST /auth/login.
+ *
+ * El login no envía `suspendida` ni `motivoBloqueo`, y puede no venir en
+ * absoluto (`null`) si la veterinaria no tiene una suscripción evaluable.
+ */
+export type EstadoSuscripcionSesion = Pick<
+  EstadoSuscripcion,
+  | "plan"
+  | "enTrial"
+  | "expirado"
+  | "diasRestantes"
+  | "horasRestantes"
+  | "venceEn"
+  | "enZonaDeAviso"
+  | "codigoBloqueo"
+>;
+
 export interface RespuestaLogin {
-  usuario: Usuario;
-  veterinaria: Veterinaria;
-  estadoSuscripcion: EstadoSuscripcion;
+  usuario: UsuarioSesion;
+  estadoSuscripcion: EstadoSuscripcionSesion | null;
 }
 
 // ── Entidades del negocio ────────────────────────────────────────────────
