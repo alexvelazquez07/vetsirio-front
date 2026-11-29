@@ -365,7 +365,8 @@ function Contenido({
   const {
     estadoSuscripcion: estado,
     precioMensual,
-    precioAnual,
+    // Plan anual oculto por ahora: sólo se ofrece la modalidad mensual.
+    // precioAnual,
     solicitudPendiente,
   } = resumen;
 
@@ -374,12 +375,13 @@ function Contenido({
   const puedeSolicitarMensual =
     !planActivo && !estado.suspendida && !solicitudPendiente;
 
+  // Plan anual oculto por ahora: sólo se ofrece la modalidad mensual.
   // El anual se puede pedir incluso con un plan vigente: arranca cuando vence
   // el actual, sin pisar los días que le quedan al cliente.
-  const puedeSolicitarAnual = !estado.suspendida && !solicitudPendiente;
+  // const puedeSolicitarAnual = !estado.suspendida && !solicitudPendiente;
 
-  const inicioAnual =
-    planActivo && estado.venceEn ? formatFecha(estado.venceEn) : null;
+  // const inicioAnual =
+  //   planActivo && estado.venceEn ? formatFecha(estado.venceEn) : null;
 
   const textoMensual = estado.suspendida
     ? "Cuenta suspendida"
@@ -387,14 +389,14 @@ function Contenido({
       ? "Tu plan está vigente"
       : undefined;
 
-  const textoAnual = estado.suspendida
-    ? "Cuenta suspendida"
-    : planActivo
-      ? "Programar plan anual"
-      : undefined;
+  // const textoAnual = estado.suspendida
+  //   ? "Cuenta suspendida"
+  //   : planActivo
+  //     ? "Programar plan anual"
+  //     : undefined;
 
   // Sólo para mostrar el ahorro: no se envía ni se guarda.
-  const ahorro = calcularAhorroAnual(precioMensual, precioAnual);
+  // const ahorro = calcularAhorroAnual(precioMensual, precioAnual);
 
   return (
     <Grid templateColumns={{ base: "1fr", xl: "1.15fr 1fr" }} gap="5">
@@ -406,14 +408,11 @@ function Contenido({
           </Text>
         </Flex>
         <Text fontSize="sm" color="ink.500" mt="1">
-          Un solo plan, dos formas de pago. Sin permanencia.
+          Un solo plan, pago mensual. Sin permanencia.
         </Text>
 
-        <Grid
-          templateColumns={{ base: "1fr", md: "1fr 1fr" }}
-          gap="4"
-          mt="6"
-        >
+        {/* Plan anual oculto por ahora: sólo se ofrece la modalidad mensual. */}
+        <Box maxW="sm" mt="6">
           <TarjetaPlan
             modalidad="mensual"
             precio={precioMensual}
@@ -424,7 +423,7 @@ function Contenido({
             solicitando={solicitando}
             onElegir={() => onSolicitar("mensual")}
           />
-          <TarjetaPlan
+          {/* <TarjetaPlan
             modalidad="anual"
             precio={precioAnual}
             descripcion={
@@ -439,8 +438,8 @@ function Contenido({
             solicitando={solicitando}
             onElegir={() => onSolicitar("anual")}
             destacada
-          />
-        </Grid>
+          /> */}
+        </Box>
 
         <Stack gap="3" mt="6" mb="2">
           <Beneficio>Acceso completo a todos los módulos del sistema</Beneficio>
@@ -577,27 +576,28 @@ function Contenido({
   );
 }
 
-/**
- * Ahorro del plan anual frente a doce meses del mensual.
- *
- * Devuelve null si falta alguno de los dos precios o si el anual no es más
- * barato: en ese caso no hay nada que destacar.
- */
-function calcularAhorroAnual(
-  precioMensual: string | null,
-  precioAnual: string | null,
-): number | null {
-  if (!precioMensual || !precioAnual) return null;
-
-  const mensual = Number(precioMensual);
-  const anual = Number(precioAnual);
-
-  if (!Number.isFinite(mensual) || !Number.isFinite(anual)) return null;
-
-  const ahorro = mensual * 12 - anual;
-
-  return ahorro > 0 ? Math.round(ahorro) : null;
-}
+// /**
+//  * Ahorro del plan anual frente a doce meses del mensual.
+//  *
+//  * Devuelve null si falta alguno de los dos precios o si el anual no es más
+//  * barato: en ese caso no hay nada que destacar.
+//  */
+// Plan anual oculto por ahora: sólo se ofrece la modalidad mensual.
+// function calcularAhorroAnual(
+//   precioMensual: string | null,
+//   precioAnual: string | null,
+// ): number | null {
+//   if (!precioMensual || !precioAnual) return null;
+//
+//   const mensual = Number(precioMensual);
+//   const anual = Number(precioAnual);
+//
+//   if (!Number.isFinite(mensual) || !Number.isFinite(anual)) return null;
+//
+//   const ahorro = mensual * 12 - anual;
+//
+//   return ahorro > 0 ? Math.round(ahorro) : null;
+// }
 
 function TarjetaPlan({
   modalidad,
