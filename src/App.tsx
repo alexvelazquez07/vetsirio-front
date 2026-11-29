@@ -20,6 +20,7 @@ import { ConfiguracionPage } from "@/features/settings/ConfiguracionPage";
 import { ProveedoresPage } from "@/features/suppliers/ProveedoresPage";
 import { PacientesPage } from "@/features/patients/PacientesPage";
 import { PersonalPage } from "@/features/personal/PersonalPage";
+import { ReportesPage } from "@/features/reportes/ReportesPage";
 import { AgendaPage } from "@/features/agenda/AgendaPage";
 import { GroomingPage } from "@/features/grooming/GroomingPage";
 import { CargaInicialStockPage } from "@/features/products/CargaInicialStockPage";
@@ -233,6 +234,12 @@ export default function App() {
                     element={<RutaConPermiso permiso="usuarios.ver" />}
                   >
                     <Route path="personal" element={<PersonalPage />} />
+                  </Route>
+
+                  <Route
+                    element={<RutaConPermiso permiso="panel.reportes" />}
+                  >
+                    <Route path="reportes" element={<ReportesPage />} />
                   </Route>
 
                   <Route

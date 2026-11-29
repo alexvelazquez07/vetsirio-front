@@ -1419,6 +1419,18 @@ function VeterinariasPrueba() {
         ),
       },
       {
+        id: "email",
+        header: "Email de contacto",
+        enableSorting: false,
+        cell: ({ row }) => (
+          <Box>
+            <Text fontSize="sm" color="ink.800">
+              {row.original.email}{" "}
+            </Text>
+          </Box>
+        ),
+      },
+      {
         id: "trial",
         header: "Prueba",
         enableSorting: false,
