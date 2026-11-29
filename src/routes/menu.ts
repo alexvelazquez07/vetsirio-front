@@ -5,6 +5,7 @@ import {
   Banknote,
   Boxes,
   CalendarDays,
+  ChartColumn,
   ClipboardList,
   CreditCard,
   FileSpreadsheet,
@@ -176,6 +177,12 @@ export const MENU: GrupoMenu[] = [
     etiqueta: "Gestión",
     icono: UserCog,
     items: [
+      {
+        etiqueta: "Reportes",
+        ruta: "/reportes",
+        icono: ChartColumn,
+        permiso: "panel.reportes",
+      },
       { etiqueta: "Personal", ruta: "/personal", icono: UserCog, permiso: "usuarios.ver" },
       {
         etiqueta: "Configuración",
