@@ -159,7 +159,7 @@ export function EgresoForm({
       id={formId}
       onSubmit={enviar}
       noValidate
-      bg="white"
+      bg="surface"
       p="4"
       borderRadius="xl"
       borderWidth="1px"

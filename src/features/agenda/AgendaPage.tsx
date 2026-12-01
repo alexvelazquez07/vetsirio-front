@@ -512,7 +512,7 @@ export function AgendaPage() {
               size="sm"
               width={{ base: "full", sm: "13rem" }}
             >
-              <Select.Trigger bg="white" borderColor="ink.200">
+              <Select.Trigger bg="surface" borderColor="ink.200">
                 <Select.ValueText placeholder="Todo el equipo" />
               </Select.Trigger>
               <Select.Content>
@@ -810,7 +810,7 @@ function CalendarioTiempo({
       <Box minW={vista === "semana" ? "970px" : "540px"}>
         <Grid
           templateColumns={`72px repeat(${dias.length}, minmax(0, 1fr))`}
-          bg="white"
+          bg="surface"
           borderBottomWidth="1px"
           borderColor="ink.200"
           position="sticky"
@@ -828,7 +828,7 @@ function CalendarioTiempo({
                 py="3"
                 borderLeftWidth="1px"
                 borderColor="ink.100"
-                bg={seleccionada && vista === "dia" ? "brand.subtle" : "white"}
+                bg={seleccionada && vista === "dia" ? "brand.subtle" : "surface"}
               >
                 <Text
                   fontSize="xs"
@@ -956,7 +956,7 @@ function TarjetaCita({
       bg={
         cita.estado === "cancelada"
           ? "ink.50"
-          : `color-mix(in srgb, ${color} 12%, white)`
+          : `color-mix(in srgb, ${color} 12%, var(--chakra-colors-surface))`
       }
       px="2"
       py="1.5"
@@ -1044,7 +1044,7 @@ function CalendarioMes({
               borderTopWidth="1px"
               borderLeftWidth="1px"
               borderColor="ink.100"
-              bg={delMes ? "white" : "ink.50"}
+              bg={delMes ? "surface" : "ink.50"}
               opacity={delMes ? 1 : 0.55}
             >
               <Button
@@ -1071,7 +1071,7 @@ function CalendarioMes({
                     borderRadius="sm"
                     borderLeftWidth="2px"
                     borderLeftColor={colorMotivoCita(cita)}
-                    bg={`color-mix(in srgb, ${colorMotivoCita(cita)} 12%, white)`}
+                    bg={`color-mix(in srgb, ${colorMotivoCita(cita)} 12%, var(--chakra-colors-surface))`}
                     onClick={() => alSeleccionarCita(cita)}
                     _hover={{ bg: "brand.muted" }}
                     aria-label={`${formatHora(cita.fechaInicio)} ${cita.paciente.nombre}, ${nombreMotivoCita(cita)}. Estado: ${ESTADOS[cita.estado].etiqueta}`}
@@ -1278,7 +1278,7 @@ function FormularioCita({
                 w="9"
                 h="9"
                 borderRadius="full"
-                bg="white"
+                bg="surface"
                 color="brand.fg"
               >
                 <PawPrint size={17} />
@@ -1314,7 +1314,7 @@ function FormularioCita({
                 borderColor="ink.200"
                 borderRadius="md"
                 px="3"
-                bg="white"
+                bg="surface"
                 _focusWithin={{
                   borderColor: "brand.500",
                   boxShadow: "0 0 0 1px var(--chakra-colors-brand-500)",
@@ -1343,7 +1343,7 @@ function FormularioCita({
                   left="0"
                   right="0"
                   zIndex="popover"
-                  bg="white"
+                  bg="surface"
                   borderWidth="1px"
                   borderColor="ink.200"
                   borderRadius="md"
@@ -1414,7 +1414,7 @@ function FormularioCita({
             placeholder="Número de WhatsApp"
             maxLength={30}
             autoComplete="tel"
-            bg="white"
+            bg="surface"
             borderColor="ink.200"
             size="sm"
           />
@@ -1428,7 +1428,7 @@ function FormularioCita({
               onChange={(event) => setFecha(event.target.value)}
               min={hoy}
               required
-              bg="white"
+              bg="surface"
               borderColor="ink.200"
               size="sm"
             />
@@ -1439,7 +1439,7 @@ function FormularioCita({
               value={hora}
               onChange={(event) => setHora(event.target.value)}
               required
-              bg="white"
+              bg="surface"
               borderColor="ink.200"
               size="sm"
             />
@@ -1451,7 +1451,7 @@ function FormularioCita({
               onValueChange={(e) => setDuracion(e.value[0] ?? "30")}
               size="sm"
             >
-              <Select.Trigger bg="white" borderColor="ink.200">
+              <Select.Trigger bg="surface" borderColor="ink.200">
                 <Select.ValueText placeholder="Seleccionar duración" />
               </Select.Trigger>
               <Select.Content>
@@ -1481,7 +1481,7 @@ function FormularioCita({
               onValueChange={(e) => setVeterinarioId(e.value[0] ?? "")}
               size="sm"
             >
-              <Select.Trigger bg="white" borderColor="ink.200">
+              <Select.Trigger bg="surface" borderColor="ink.200">
                 <Select.ValueText placeholder="Sin asignar" />
               </Select.Trigger>
               <Select.Content>
@@ -1535,7 +1535,7 @@ function FormularioCita({
               size="sm"
               width="full"
             >
-              <Select.Trigger bg="white" borderColor="ink.200">
+              <Select.Trigger bg="surface" borderColor="ink.200">
                 <Select.ValueText
                   placeholder={
                     cargandoMotivos
@@ -1580,7 +1580,7 @@ function FormularioCita({
             maxLength={5000}
             rows={3}
             resize="vertical"
-            bg="white"
+            bg="surface"
             borderColor="ink.200"
             size="sm"
           />
@@ -1814,7 +1814,7 @@ function AdministrarMotivosDialog({
                     placeholder="Ej.: Vacuna, Control, Peluquería"
                     maxLength={100}
                     required
-                    bg="white"
+                    bg="surface"
                     borderColor="ink.200"
                     size="sm"
                   />
@@ -1831,7 +1831,7 @@ function AdministrarMotivosDialog({
                     borderWidth="1px"
                     borderColor="ink.200"
                     borderRadius="md"
-                    bg="white"
+                    bg="surface"
                     cursor="pointer"
                   />
                   <Input
@@ -1853,7 +1853,7 @@ function AdministrarMotivosDialog({
                     borderWidth="1px"
                     borderColor="ink.200"
                     borderRadius="md"
-                    bg="white"
+                    bg="surface"
                   />
                 </Flex>
               </Grid>

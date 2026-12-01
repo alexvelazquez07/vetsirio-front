@@ -305,7 +305,7 @@ export function ProveedoresPage() {
                 p="1.5"
                 borderRadius="md"
                 color="ink.500"
-                _hover={{ bg: "ink.100", color: "brand.600" }}
+                _hover={{ bg: "ink.100", color: "brand.fg" }}
                 aria-label={`Editar ${row.original.razonSocial}`}
                 title="Editar"
               >
@@ -377,7 +377,7 @@ export function ProveedoresPage() {
           pl="9"
           h="10"
           w="full"
-          bg="white"
+          bg="surface"
           borderWidth="1px"
           borderColor="ink.200"
           borderRadius="md"
@@ -566,10 +566,10 @@ export function ProveedoresPage() {
                   <Box
                     key={proveedor.id}
                     borderWidth="1px"
-                    borderColor={proveedor.activo ? "ink.200" : "red.200"}
+                    borderColor={proveedor.activo ? "ink.200" : "danger.emphasized"}
                     borderRadius="lg"
                     p="4"
-                    bg={proveedor.activo ? "white" : "red.50"}
+                    bg={proveedor.activo ? "surface" : "danger.subtle"}
                     transition="box-shadow 0.15s ease, border-color 0.15s ease"
                     _hover={{
                       borderColor: proveedor.activo ? "brand.300" : "red.300",
@@ -593,7 +593,7 @@ export function ProveedoresPage() {
                           }
                           _hover={
                             puede("proveedores.editar")
-                              ? { color: "brand.700" }
+                              ? { color: "brand.fg" }
                               : undefined
                           }
                         >
@@ -678,7 +678,7 @@ export function ProveedoresPage() {
                             p="1.5"
                             borderRadius="md"
                             color="ink.500"
-                            _hover={{ bg: "ink.100", color: "brand.600" }}
+                            _hover={{ bg: "ink.100", color: "brand.fg" }}
                             aria-label={`Editar ${proveedor.razonSocial}`}
                             title="Editar"
                           >

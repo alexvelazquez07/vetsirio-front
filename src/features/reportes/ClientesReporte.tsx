@@ -156,7 +156,7 @@ export function ClientesReporte({
             textAlign="right"
             fontVariantNumeric="tabular-nums"
             color={
-              (row.original.diasSinComprar ?? 0) >= 60 ? "orange.600" : "ink.700"
+              (row.original.diasSinComprar ?? 0) >= 60 ? "warning.fg" : "ink.700"
             }
           >
             {row.original.diasSinComprar ?? "—"}
@@ -171,7 +171,7 @@ export function ClientesReporte({
           <Text
             textAlign="right"
             fontVariantNumeric="tabular-nums"
-            color={row.original.saldo > 0 ? "red.600" : "ink.500"}
+            color={row.original.saldo > 0 ? "danger.fg" : "ink.500"}
           >
             {formatMoneda(row.original.saldo)}
           </Text>
@@ -408,7 +408,7 @@ export function ClientesReporte({
                         <Table.Cell
                           textAlign="right"
                           fontVariantNumeric="tabular-nums"
-                          color="orange.600"
+                          color="warning.fg"
                           fontWeight="semibold"
                         >
                           {cliente.diasSinComprar}
@@ -572,7 +572,7 @@ export function ClientesReporte({
                     {formatMoneda(datos?.resumen.ticketPromedio ?? 0)}
                   </Text>
                   . Saldo pendiente:{" "}
-                  <Text as="span" fontWeight="semibold" color="red.600">
+                  <Text as="span" fontWeight="semibold" color="danger.fg">
                     {formatMoneda(datos?.resumen.saldoPendiente ?? 0)}
                   </Text>
                   .

@@ -3,6 +3,7 @@ import { createContext, useCallback, useContext, useEffect, useMemo, useState, t
 import { useNavigate } from "react-router-dom";
 
 import { ApiError, configurarCallbacksAuth, http } from "@/services/api";
+import { rutaInicio } from "@/routes/inicioPorRol";
 import { aplicarColorDeMarca } from "@/theme/brand-color";
 import type { RespuestaLogin, RespuestaPerfil, Usuario, Veterinaria, EstadoSuscripcion } from "@/types/dominio";
 import type { LoginForm } from "@/lib/validaciones";
@@ -139,12 +140,28 @@ export function ProveedorAuth({ children }: { children: ReactNode }) {
 
       // Si el administrador dejó una contraseña temporal, no tiene sentido
       // mostrarle el dashboard para rebotarlo enseguida: va directo al cambio.
-      navegar(
-        respuesta.usuario.debeCambiarPassword
-          ? "/cambiar-password"
-          : "/",
-        { replace: true },
+      // Si no, cada rol aterriza en su módulo (Grooming, Agenda, Productos…).
+      // Los permisos salen del perfil ya refrescado; el login no los devuelve.
+      const perfilActualizado =
+        queryClient.getQueryData<RespuestaPerfil>(["auth", "perfil"]);
+      const rol =
+        perfilActualizado?.usuario.rol.nombre ?? respuesta.usuario.rol.nombre;
+      const permisos = new Set(
+        perfilActualizado?.usuario.rol.permisos?.map((permiso) => permiso.clave) ??
+          [],
       );
+      const esSuperAdmin = rol === "superadmin";
+
+      const destino = respuesta.usuario.debeCambiarPassword
+        ? "/cambiar-password"
+        : rutaInicio(
+            rol,
+            perfilActualizado
+              ? (clave) => esSuperAdmin || permisos.has(clave)
+              : undefined,
+          );
+
+      navegar(destino, { replace: true });
     },
     [mutacionLogin, queryClient, navegar],
   );

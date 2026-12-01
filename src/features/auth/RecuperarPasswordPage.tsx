@@ -16,7 +16,7 @@ import { useEffect, useState } from "react";
 import { useForm } from "react-hook-form";
 import { Link, useNavigate } from "react-router-dom";
 
-import logoVetSirio from "@/assets/img/02_VetSirio_logo_fondo_blanco.png";
+import { useLogoVetSirio } from "@/features/auth/useLogoVetSirio";
 import { Alert } from "@/components/ui/alert";
 import {
   ProgressCircleRing,
@@ -78,6 +78,7 @@ function marcaDeTiempo(): number {
  * suspende. El backend valida el vencimiento igual: el contador es sólo visual.
  */
 export function RecuperarPasswordPage() {
+  const logoVetSirio = useLogoVetSirio();
   const navigate = useNavigate();
 
   const [paso, setPaso] = useState<Paso>("email");
@@ -229,25 +230,26 @@ export function RecuperarPasswordPage() {
 
   const colorTexto =
     estado === "critico" || estado === "vencido"
-      ? "danger.600"
+      ? "danger.fg"
       : estado === "aviso"
-        ? "warning.600"
+        ? "warning.fg"
         : "ink.700";
 
   return (
     <Flex minH="100dvh" bg="ink.50" align="center" py="10" px="5">
       <Container maxW="26rem" p="0">
         <Box
-          bg="white"
+          bg="surface"
           borderRadius="2xl"
           borderWidth="1px"
           borderColor="ink.200"
           px={{ base: "6", md: "8" }}
           py={{ base: "7", md: "9" }}
         >
-          {/* Logo con fondo blanco: se funde con la tarjeta, que también es
-              blanca. La imagen original es grande, así que se limita el ancho y
-              la altura se calcula sola para no deformarla. */}
+          {/* El logo cambia de archivo con el modo: el PNG de fondo blanco
+              sobre la tarjeta clara y el transparente sobre el grafito. La
+              imagen original es grande, así que se limita el ancho y la
+              altura se calcula sola para no deformarla. */}
           <chakra.img
             src={logoVetSirio}
             alt="VetSirio — gestión veterinaria"

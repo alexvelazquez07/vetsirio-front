@@ -112,7 +112,7 @@ export function AjusteStockDialog({
             p="4"
             borderWidth="1.5px"
             borderColor={tipo === "entrada" ? "success.400" : "ink.200"}
-            bg={tipo === "entrada" ? "success.subtle" : "white"}
+            bg={tipo === "entrada" ? "success.subtle" : "surface"}
             borderRadius="lg"
             transition="border-color 0.15s ease, background 0.15s ease"
             _hover={{ borderColor: "success.300" }}
@@ -148,7 +148,7 @@ export function AjusteStockDialog({
             p="4"
             borderWidth="1.5px"
             borderColor={tipo === "salida" ? "danger.400" : "ink.200"}
-            bg={tipo === "salida" ? "danger.subtle" : "white"}
+            bg={tipo === "salida" ? "danger.subtle" : "surface"}
             borderRadius="lg"
             transition="border-color 0.15s ease, background 0.15s ease"
             _hover={{ borderColor: "danger.300" }}
@@ -237,7 +237,7 @@ export function AjusteStockDialog({
                 w="9"
                 h="9"
                 borderRadius="lg"
-                bg="white"
+                bg="surface"
                 color={`${color}.600`}
               >
                 <PackageCheck size={18} />

@@ -113,7 +113,7 @@ function DiferenciaBadge({ diferencia }: { diferencia: Monto | null }) {
         mt="1"
         fontWeight="semibold"
         fontVariantNumeric="tabular-nums"
-        color={estado === "faltante" ? "red.600" : estado === "sobrante" ? "blue.600" : "green.700"}
+        color={estado === "faltante" ? "danger.fg" : estado === "sobrante" ? "info.fg" : "success.fg"}
       >
         {monto(numero)}
       </Text>
@@ -138,7 +138,7 @@ function TarjetaResumen({
 }) {
   return (
     <Box
-      bg="white"
+      bg="surface"
       borderWidth="1px"
       borderColor="ink.200"
       borderRadius="xl"
@@ -576,7 +576,7 @@ export function CajaPage() {
                 flexShrink={0}
                 borderRadius="xl"
                 bg="brand.subtle"
-                color="brand.600"
+                color="brand.fg"
               >
                 <Lock size={22} />
               </Flex>
@@ -720,8 +720,8 @@ export function CajaPage() {
                   w="8"
                   h="8"
                   borderRadius="lg"
-                  bg="brand.50"
-                  color="brand.600"
+                  bg="brand.subtle"
+                  color="brand.fg"
                 >
                   <Scale size={16} />
                 </Flex>
@@ -755,7 +755,7 @@ export function CajaPage() {
                   <Text
                     fontSize="xl"
                     fontWeight="bold"
-                    color="brand.700"
+                    color="brand.fg"
                     fontVariantNumeric="tabular-nums"
                   >
                     {monto(efectivo?.esperado)}
@@ -1082,17 +1082,17 @@ export function CajaPage() {
                 borderWidth="1px"
                 borderColor={
                   estadoDiferenciaCierre === "faltante"
-                    ? "red.200"
+                    ? "danger.emphasized"
                     : estadoDiferenciaCierre === "sobrante"
-                      ? "blue.200"
+                      ? "info.emphasized"
                       : "ink.200"
                 }
                 borderRadius="lg"
                 bg={
                   estadoDiferenciaCierre === "faltante"
-                    ? "red.50"
+                    ? "danger.subtle"
                     : estadoDiferenciaCierre === "sobrante"
-                      ? "blue.50"
+                      ? "info.subtle"
                       : "ink.50"
                 }
               >
@@ -1111,10 +1111,10 @@ export function CajaPage() {
                       fontVariantNumeric="tabular-nums"
                       color={
                         estadoDiferenciaCierre === "faltante"
-                          ? "red.700"
+                          ? "danger.fg"
                           : estadoDiferenciaCierre === "sobrante"
-                            ? "blue.700"
-                            : "green.700"
+                            ? "info.fg"
+                            : "success.fg"
                       }
                     >
                       {monto(diferenciaCierre)}

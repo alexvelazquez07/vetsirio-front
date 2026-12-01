@@ -305,8 +305,8 @@ export function FinanzasReporte({
                   fontWeight="semibold"
                   color={
                     (datos?.arqueos.diferenciaTotal ?? 0) < 0
-                      ? "red.600"
-                      : "success.600"
+                      ? "danger.fg"
+                      : "success.fg"
                   }
                   fontVariantNumeric="tabular-nums"
                 >
@@ -363,7 +363,7 @@ export function FinanzasReporte({
                           textAlign="right"
                           fontVariantNumeric="tabular-nums"
                           fontWeight="semibold"
-                          color={arqueo.diferencia < 0 ? "red.600" : "success.600"}
+                          color={arqueo.diferencia < 0 ? "danger.fg" : "success.600"}
                         >
                           {formatMoneda(arqueo.diferencia)}
                         </Table.Cell>
@@ -448,7 +448,7 @@ function FlexResumenFinanciero({
         <Text fontSize="xs" color="ink.500">
           Egresos
         </Text>
-        <Text fontSize="lg" fontWeight="bold" color="red.600">
+        <Text fontSize="lg" fontWeight="bold" color="danger.fg">
           {formatMoneda(egresos)}
         </Text>
       </Box>
@@ -459,7 +459,7 @@ function FlexResumenFinanciero({
         <Text
           fontSize="lg"
           fontWeight="bold"
-          color={resultado < 0 ? "red.600" : "ink.900"}
+          color={resultado < 0 ? "danger.fg" : "ink.900"}
         >
           {formatMoneda(resultado)}
         </Text>

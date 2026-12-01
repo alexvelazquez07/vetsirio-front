@@ -26,7 +26,7 @@ import { Link, useSearchParams } from "react-router-dom";
 import { Alert } from "@/components/ui/alert";
 import { ApiError, http } from "@/services/api";
 import { nuevaPasswordSchema } from "@/lib/validaciones";
-import logoVetSirio from "@/assets/img/02_VetSirio_logo_fondo_blanco.png";
+import { useLogoVetSirio } from "@/features/auth/useLogoVetSirio";
 
 type Formulario = {
   password: string;
@@ -44,6 +44,7 @@ type Estado = "validando" | "invalido" | "formulario" | "listo";
  * sesión quedó abierta.
  */
 export function RestablecerPasswordPage() {
+  const logoVetSirio = useLogoVetSirio();
   const [parametros] = useSearchParams();
   const token = parametros.get("token")?.trim() ?? "";
   const queryClient = useQueryClient();
@@ -132,16 +133,17 @@ export function RestablecerPasswordPage() {
     <Flex minH="100dvh" bg="ink.50" align="center" py="10" px="5">
       <Container maxW="26rem" p="0">
          <Box
-          bg="white"
+          bg="surface"
           borderRadius="2xl"
           borderWidth="1px"
           borderColor="ink.200"
           px={{ base: "6", md: "8" }}
           py={{ base: "7", md: "9" }}
         >
-          {/* Logo con fondo blanco: se funde con la tarjeta, que también es
-                        blanca. La imagen original es grande, así que se limita el ancho y
-                        la altura se calcula sola para no deformarla. */}
+          {/* El logo cambia de archivo con el modo: el PNG de fondo blanco
+              sobre la tarjeta clara y el transparente sobre el grafito. La
+              imagen original es grande, así que se limita el ancho y la
+              altura se calcula sola para no deformarla. */}
           <chakra.img
             src={logoVetSirio}
             alt="VetSirio — gestión veterinaria"

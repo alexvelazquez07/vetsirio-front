@@ -8,7 +8,6 @@ import {
   Input,
   NativeSelect,
   Skeleton,
-  Spinner,
   Stack,
   Text,
   Textarea,
@@ -18,16 +17,13 @@ import {
   CalendarDays,
   Camera,
   Clock,
-  ImagePlus,
   PawPrint,
   Scissors,
   Search,
-  Trash2,
   Workflow,
 } from "lucide-react";
 import {
   useEffect,
-  useRef,
   useState,
   type FormEvent,
   type ReactNode,
@@ -38,18 +34,15 @@ import { Alert } from "@/components/ui/alert";
 import { toaster } from "@/components/ui/toaster";
 import { useAuth } from "@/features/auth/auth.store";
 import { mensajeDeError } from "@/features/clients/clients.service";
-import { api } from "@/services/api";
 import type {
   EstadoGrooming,
   GroomingSesion,
-  RespuestaUpload,
 } from "@/types/dominio";
 import {
   AvatarPaciente,
+  CampoFoto,
   EstilosGrooming,
   FlujoEstado,
-  MarcoImagen,
-  VisorFoto,
   animEntrada,
 } from "./GroomingPartes";
 import {
@@ -90,17 +83,6 @@ const SERVICIOS_SUGERIDOS = [
 const DURACIONES_RAPIDAS = [30, 45, 60, 90, 120];
 
 const MAX_DURACION_MS = 8 * 60 * 60 * 1000;
-
-const TIPOS_FOTO = new Set([
-  "image/jpeg",
-  "image/png",
-  "image/webp",
-  "image/gif",
-  "image/avif",
-  "image/bmp",
-]);
-
-const MAX_FOTO_BYTES = 5 * 1024 * 1024;
 
 const ID_PACIENTE = "grooming-paciente";
 const LISTA_PACIENTES = "grooming-lista-pacientes";
@@ -191,7 +173,7 @@ function Seccion({
   return (
     <chakra.section
       className="vs-gr-anim"
-      bg="white"
+      bg="surface"
       borderWidth="1px"
       borderColor="ink.200"
       borderRadius="xl"
@@ -206,8 +188,8 @@ function Seccion({
           h="9"
           flexShrink={0}
           borderRadius="lg"
-          bg="brand.50"
-          color="brand.600"
+          bg="brand.subtle"
+          color="brand.fg"
         >
           <Icono size={18} />
         </Flex>
@@ -284,10 +266,10 @@ function Pildora({
       fontSize="xs"
       fontWeight="medium"
       borderColor={activa ? "brand.500" : "ink.200"}
-      bg={activa ? "brand.50" : "white"}
-      color={activa ? "brand.700" : "ink.700"}
+      bg={activa ? "brand.subtle" : "surface"}
+      color={activa ? "brand.fg" : "ink.700"}
       transition="all 150ms ease"
-      _hover={{ borderColor: "brand.400", bg: "brand.50" }}
+      _hover={{ borderColor: "brand.400", bg: "brand.subtle" }}
       _active={{ transform: "scale(0.96)" }}
       _focusVisible={{
         outline: "2px solid",
@@ -297,229 +279,6 @@ function Pildora({
     >
       {children}
     </chakra.button>
-  );
-}
-
-/**
- * Foto con zona para arrastrar y soltar. La vista previa usa el mismo marco que
- * la ficha: la imagen entra completa sin importar su proporción.
- */
-function CampoFoto({
-  id,
-  etiqueta,
-  ayuda,
-  url,
-  onCambiar,
-}: {
-  id: string;
-  etiqueta: string;
-  ayuda: string;
-  url: string;
-  onCambiar: (url: string | null) => void;
-}) {
-  const input = useRef<HTMLInputElement>(null);
-  const [subiendo, setSubiendo] = useState(false);
-  const [arrastrando, setArrastrando] = useState(false);
-  const [ampliada, setAmpliada] = useState(false);
-  const [error, setError] = useState("");
-
-  async function subir(archivo?: File) {
-    if (!archivo) return;
-    setError("");
-
-    if (!TIPOS_FOTO.has(archivo.type)) {
-      setError("Usá una imagen JPG, PNG, WEBP, GIF, AVIF o BMP.");
-      if (input.current) input.current.value = "";
-      return;
-    }
-    if (archivo.size > MAX_FOTO_BYTES) {
-      setError("La imagen no puede superar los 5 MB.");
-      if (input.current) input.current.value = "";
-      return;
-    }
-
-    const datos = new FormData();
-    datos.append("archivo", archivo);
-    setSubiendo(true);
-    try {
-      const respuesta = await api.post<RespuestaUpload>("/uploads", datos, {
-        headers: { "Content-Type": "multipart/form-data" },
-      });
-      onCambiar(respuesta.data.data.url);
-      setError("");
-    } catch (fallo) {
-      setError(
-        fallo instanceof Error
-          ? fallo.message
-          : "No se pudo subir la imagen. Intentá nuevamente.",
-      );
-    } finally {
-      setSubiendo(false);
-      if (input.current) input.current.value = "";
-    }
-  }
-
-  return (
-    <Stack gap="2">
-      <Flex align="center" justify="space-between" gap="2" minH="6">
-        <Text fontSize="sm" fontWeight="medium" color="ink.800">
-          {etiqueta}
-        </Text>
-        {url && !subiendo && (
-          <Button
-            type="button"
-            size="2xs"
-            variant="ghost"
-            colorPalette="red"
-            onClick={() => onCambiar(null)}
-          >
-            <Trash2 size={13} /> Quitar
-          </Button>
-        )}
-      </Flex>
-
-      <Box
-        position="relative"
-        onDragOver={(evento: React.DragEvent) => {
-          evento.preventDefault();
-          setArrastrando(true);
-        }}
-        onDragLeave={() => setArrastrando(false)}
-        onDrop={(evento: React.DragEvent) => {
-          evento.preventDefault();
-          setArrastrando(false);
-          void subir(evento.dataTransfer.files?.[0]);
-        }}
-      >
-        {url ? (
-          <MarcoImagen
-            url={url}
-            alt={`Foto ${etiqueta.toLowerCase()}`}
-            etiqueta={etiqueta}
-            onAbrir={() => setAmpliada(true)}
-          />
-        ) : (
-          <chakra.button
-            type="button"
-            onClick={() => input.current?.click()}
-            w="full"
-            display="flex"
-            flexDirection="column"
-            alignItems="center"
-            justifyContent="center"
-            gap="2"
-            px="4"
-            textAlign="center"
-            borderRadius="lg"
-            borderWidth="2px"
-            borderStyle="dashed"
-            borderColor={error ? "red.300" : "ink.300"}
-            bg="ink.50"
-            color="ink.500"
-            transition="all 160ms ease"
-            _hover={{ borderColor: "brand.400", bg: "brand.50", color: "brand.700" }}
-            _focusVisible={{
-              outline: "2px solid",
-              outlineColor: "brand.500",
-              outlineOffset: "2px",
-            }}
-            style={{ aspectRatio: "4 / 3" }}
-          >
-            <Flex
-              align="center"
-              justify="center"
-              w="11"
-              h="11"
-              borderRadius="full"
-              bg="white"
-              borderWidth="1px"
-              borderColor="ink.200"
-            >
-              <ImagePlus size={22} />
-            </Flex>
-            <Text fontSize="sm" fontWeight="medium">
-              Arrastrá una foto o hacé clic
-            </Text>
-            <Text fontSize="2xs">{ayuda}</Text>
-          </chakra.button>
-        )}
-
-        {subiendo && (
-          <Flex
-            position="absolute"
-            inset="0"
-            align="center"
-            justify="center"
-            direction="column"
-            gap="2"
-            borderRadius="lg"
-            bg="whiteAlpha.900"
-            color="ink.700"
-            fontSize="sm"
-            fontWeight="medium"
-            role="status"
-          >
-            <Spinner size="md" color="brand.500" />
-            Subiendo…
-          </Flex>
-        )}
-
-        {arrastrando && !subiendo && (
-          <Flex
-            position="absolute"
-            inset="0"
-            align="center"
-            justify="center"
-            borderRadius="lg"
-            borderWidth="2px"
-            borderStyle="dashed"
-            borderColor="brand.500"
-            bg="brand.50"
-            color="brand.700"
-            fontSize="sm"
-            fontWeight="semibold"
-            pointerEvents="none"
-          >
-            Soltá la imagen
-          </Flex>
-        )}
-      </Box>
-
-      {url && !subiendo && (
-        <Button
-          type="button"
-          size="xs"
-          variant="outline"
-          colorPalette="brand"
-          alignSelf="flex-start"
-          onClick={() => input.current?.click()}
-        >
-          <ImagePlus size={14} /> Cambiar foto
-        </Button>
-      )}
-
-      <input
-        ref={input}
-        id={id}
-        type="file"
-        accept="image/jpeg,image/png,image/webp,image/gif,image/avif,image/bmp"
-        hidden
-        aria-label={etiqueta}
-        onChange={(evento) => void subir(evento.target.files?.[0])}
-      />
-
-      {error && (
-        <Text fontSize="xs" color="red.600" role="alert">
-          {error}
-        </Text>
-      )}
-
-      <VisorFoto
-        url={ampliada ? url : null}
-        titulo={`Foto ${etiqueta.toLowerCase()}`}
-        onCerrar={() => setAmpliada(false)}
-      />
-    </Stack>
   );
 }
 
@@ -827,8 +586,8 @@ export function GroomingForm({
                 gap="3"
                 p="3"
                 borderWidth="1px"
-                borderColor="brand.200"
-                bg="brand.50"
+                borderColor="brand.emphasized"
+                bg="brand.subtle"
                 borderRadius="lg"
                 wrap="wrap"
                 style={animEntrada(0)}
@@ -836,7 +595,7 @@ export function GroomingForm({
                 <AvatarPaciente nombre={pacienteSeleccionado.nombre} />
                 <Box minW="0" flex="1">
                   <Flex align="center" gap="2" wrap="wrap">
-                    <Text fontWeight="semibold" color="brand.900" truncate>
+                    <Text fontWeight="semibold" color="brand.fg" truncate>
                       {pacienteSeleccionado.nombre}
                     </Text>
                     {pacienteSeleccionado.especie?.nombre && (
@@ -845,7 +604,7 @@ export function GroomingForm({
                       </Badge>
                     )}
                   </Flex>
-                  <Text fontSize="xs" color="brand.800" mt="0.5" truncate>
+                  <Text fontSize="xs" color="brand.fg" mt="0.5" truncate>
                     Responsable: {nombreResponsable(pacienteSeleccionado)}
                   </Text>
                 </Box>
@@ -920,7 +679,7 @@ export function GroomingForm({
                       left="0"
                       right="0"
                       top="calc(100% + 4px)"
-                      bg="white"
+                      bg="surface"
                       borderWidth="1px"
                       borderColor="ink.200"
                       borderRadius="lg"
@@ -930,7 +689,7 @@ export function GroomingForm({
                       p="1"
                     >
                       {busquedaPacientes.isError ? (
-                        <Text p="3" fontSize="sm" color="red.700">
+                        <Text p="3" fontSize="sm" color="danger.fg">
                           No se pudo buscar pacientes:{" "}
                           {mensajeDeError(busquedaPacientes.error)}
                         </Text>
@@ -962,7 +721,7 @@ export function GroomingForm({
                               px="3"
                               py="2"
                               borderRadius="md"
-                              bg={activo ? "brand.50" : "transparent"}
+                              bg={activo ? "brand.subtle" : "transparent"}
                             >
                               <AvatarPaciente nombre={paciente.nombre} />
                               <Box minW="0">
@@ -1237,13 +996,13 @@ export function GroomingForm({
             <Box
               className="vs-gr-anim"
               borderWidth="1px"
-              borderColor="brand.200"
-              bg="brand.50"
+              borderColor="brand.emphasized"
+              bg="brand.subtle"
               borderRadius="xl"
               p="4"
               style={animEntrada(5)}
             >
-              <Text fontSize="xs" fontWeight="bold" color="brand.800" mb="3">
+              <Text fontSize="xs" fontWeight="bold" color="brand.fg" mb="3">
                 Resumen de la sesión
               </Text>
               <Grid

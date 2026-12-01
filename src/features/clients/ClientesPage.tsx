@@ -288,7 +288,7 @@ export function ClientesPage() {
                 p="1.5"
                 borderRadius="md"
                 color="ink.500"
-                _hover={{ bg: "ink.100", color: "brand.600" }}
+                _hover={{ bg: "ink.100", color: "brand.fg" }}
                 aria-label={`Editar ${row.original.nombreCompleto}`}
                 title="Editar"
               >
@@ -362,7 +362,7 @@ export function ClientesPage() {
           pl="9"
           h="10"
           w="full"
-          bg="white"
+          bg="surface"
         />
       </Flex>
 
@@ -531,10 +531,10 @@ export function ClientesPage() {
                     <Box
                       key={cliente.id}
                       borderWidth="1px"
-                      borderColor={cliente.activo ? "ink.200" : "red.200"}
+                      borderColor={cliente.activo ? "ink.200" : "danger.emphasized"}
                       borderRadius="lg"
                       p="4"
-                      bg={cliente.activo ? "white" : "red.50"}
+                      bg={cliente.activo ? "surface" : "danger.subtle"}
                       transition="box-shadow 0.15s ease, border-color 0.15s ease"
                       _hover={{
                         borderColor: cliente.activo ? "brand.300" : "red.300",
@@ -558,7 +558,7 @@ export function ClientesPage() {
                             }
                             _hover={
                               puede("clientes.editar")
-                                ? { color: "brand.700" }
+                                ? { color: "brand.fg" }
                                 : undefined
                             }
                           >
@@ -636,7 +636,7 @@ export function ClientesPage() {
                               p="1.5"
                               borderRadius="md"
                               color="ink.500"
-                              _hover={{ bg: "ink.100", color: "brand.600" }}
+                              _hover={{ bg: "ink.100", color: "brand.fg" }}
                               aria-label={`Editar ${cliente.nombreCompleto}`}
                               title="Editar"
                             >
@@ -751,8 +751,8 @@ export function ClientesPage() {
                 h="11"
                 borderRadius="full"
                 flexShrink={0}
-                bg={clienteCambioEstado?.activo ? "red.50" : "green.50"}
-                color={clienteCambioEstado?.activo ? "red.600" : "green.600"}
+                bg={clienteCambioEstado?.activo ? "danger.subtle" : "success.subtle"}
+                color={clienteCambioEstado?.activo ? "danger.fg" : "success.fg"}
               >
                 {clienteCambioEstado?.activo ? (
                   <AlertTriangle size={22} />

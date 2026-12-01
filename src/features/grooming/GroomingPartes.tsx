@@ -2,7 +2,10 @@ import {
   Avatar,
   Badge,
   Box,
+  Button,
   Flex,
+  Spinner,
+  Stack,
   Text,
   chakra,
 } from "@chakra-ui/react";
@@ -12,11 +15,13 @@ import {
   CheckCircle2,
   Clock,
   ImageOff,
+  ImagePlus,
   Maximize2,
   MoveHorizontal,
   Scissors,
+  Trash2,
 } from "lucide-react";
-import { Fragment, useState, type CSSProperties } from "react";
+import { Fragment, useRef, useState, type CSSProperties } from "react";
 
 import {
   DialogBody,
@@ -26,8 +31,8 @@ import {
   DialogRoot,
   DialogTitle,
 } from "@/components/ui/dialog";
-import { urlDeArchivo } from "@/services/api";
-import type { EstadoGrooming } from "@/types/dominio";
+import { api, urlDeArchivo } from "@/services/api";
+import type { EstadoGrooming, RespuestaUpload } from "@/types/dominio";
 import {
   colorEstadoGrooming,
   etiquetaEstadoGrooming,
@@ -208,7 +213,7 @@ export function FlujoEstado({
                     borderRadius="full"
                     borderWidth="2px"
                     borderColor={completado || activo ? `${color}.500` : "ink.200"}
-                    bg={completado ? `${color}.500` : activo ? "white" : "ink.50"}
+                    bg={completado ? `${color}.500` : activo ? "surface" : "ink.50"}
                     color={
                       completado ? "white" : activo ? `${color}.600` : "ink.400"
                     }
@@ -277,9 +282,9 @@ export function FlujoEstado({
           py="2"
           borderRadius="lg"
           borderWidth="1px"
-          borderColor="red.200"
-          bg="red.50"
-          color="red.700"
+          borderColor="danger.emphasized"
+          bg="danger.subtle"
+          color="danger.fg"
           fontSize="sm"
           fontWeight="medium"
         >
@@ -305,11 +310,11 @@ export function FlujoEstado({
             fontSize="xs"
             fontWeight="medium"
             borderColor={cancelada ? "red.400" : "ink.200"}
-            bg={cancelada ? "red.50" : "white"}
-            color={cancelada ? "red.700" : "ink.600"}
+            bg={cancelada ? "danger.subtle" : "surface"}
+            color={cancelada ? "danger.fg" : "ink.600"}
             cursor={interactivo ? "pointer" : "default"}
             transition="all 150ms ease"
-            _hover={interactivo ? { borderColor: "red.300", color: "red.700" } : undefined}
+            _hover={interactivo ? { borderColor: "danger.emphasized", color: "danger.fg" } : undefined}
           >
             <Ban size={13} /> Cancelada
           </chakra.button>
@@ -657,7 +662,7 @@ export function ComparadorFotos({
         h="9"
         borderRadius="full"
         bg="white"
-        color="ink.700"
+        color="noche.700"
         pointerEvents="none"
         boxShadow="0 2px 10px rgba(0,0,0,.3)"
         style={{ left: `${posicion}%`, transform: "translate(-50%, -50%)" }}
@@ -682,5 +687,241 @@ export function ComparadorFotos({
         m="0"
       />
     </Box>
+  );
+}
+
+/* ─────────────────────────── Carga de fotos ─────────────────────────── */
+
+const TIPOS_FOTO = new Set([
+  "image/jpeg",
+  "image/png",
+  "image/webp",
+  "image/gif",
+  "image/avif",
+  "image/bmp",
+]);
+
+const MAX_FOTO_BYTES = 5 * 1024 * 1024;
+
+/**
+ * Foto con zona para arrastrar y soltar. La vista previa usa el mismo marco que
+ * la ficha: la imagen entra completa sin importar su proporción.
+ */
+export function CampoFoto({
+  id,
+  etiqueta,
+  ayuda,
+  url,
+  onCambiar,
+}: {
+  id: string;
+  etiqueta: string;
+  ayuda: string;
+  url: string;
+  onCambiar: (url: string | null) => void;
+}) {
+  const input = useRef<HTMLInputElement>(null);
+  const [subiendo, setSubiendo] = useState(false);
+  const [arrastrando, setArrastrando] = useState(false);
+  const [ampliada, setAmpliada] = useState(false);
+  const [error, setError] = useState("");
+
+  async function subir(archivo?: File) {
+    if (!archivo) return;
+    setError("");
+
+    if (!TIPOS_FOTO.has(archivo.type)) {
+      setError("Usá una imagen JPG, PNG, WEBP, GIF, AVIF o BMP.");
+      if (input.current) input.current.value = "";
+      return;
+    }
+    if (archivo.size > MAX_FOTO_BYTES) {
+      setError("La imagen no puede superar los 5 MB.");
+      if (input.current) input.current.value = "";
+      return;
+    }
+
+    const datos = new FormData();
+    datos.append("archivo", archivo);
+    setSubiendo(true);
+    try {
+      const respuesta = await api.post<RespuestaUpload>("/uploads", datos, {
+        headers: { "Content-Type": "multipart/form-data" },
+      });
+      onCambiar(respuesta.data.data.url);
+      setError("");
+    } catch (fallo) {
+      setError(
+        fallo instanceof Error
+          ? fallo.message
+          : "No se pudo subir la imagen. Intentá nuevamente.",
+      );
+    } finally {
+      setSubiendo(false);
+      if (input.current) input.current.value = "";
+    }
+  }
+
+  return (
+    <Stack gap="2">
+      <Flex align="center" justify="space-between" gap="2" minH="6">
+        <Text fontSize="sm" fontWeight="medium" color="ink.800">
+          {etiqueta}
+        </Text>
+        {url && !subiendo && (
+          <Button
+            type="button"
+            size="2xs"
+            variant="ghost"
+            colorPalette="red"
+            onClick={() => onCambiar(null)}
+          >
+            <Trash2 size={13} /> Quitar
+          </Button>
+        )}
+      </Flex>
+
+      <Box
+        position="relative"
+        onDragOver={(evento: React.DragEvent) => {
+          evento.preventDefault();
+          setArrastrando(true);
+        }}
+        onDragLeave={() => setArrastrando(false)}
+        onDrop={(evento: React.DragEvent) => {
+          evento.preventDefault();
+          setArrastrando(false);
+          void subir(evento.dataTransfer.files?.[0]);
+        }}
+      >
+        {url ? (
+          <MarcoImagen
+            url={url}
+            alt={`Foto ${etiqueta.toLowerCase()}`}
+            etiqueta={etiqueta}
+            onAbrir={() => setAmpliada(true)}
+          />
+        ) : (
+          <chakra.button
+            type="button"
+            onClick={() => input.current?.click()}
+            w="full"
+            display="flex"
+            flexDirection="column"
+            alignItems="center"
+            justifyContent="center"
+            gap="2"
+            px="4"
+            textAlign="center"
+            borderRadius="lg"
+            borderWidth="2px"
+            borderStyle="dashed"
+            borderColor={error ? "danger.emphasized" : "ink.300"}
+            bg="ink.50"
+            color="ink.500"
+            transition="all 160ms ease"
+            _hover={{ borderColor: "brand.400", bg: "brand.subtle", color: "brand.fg" }}
+            _focusVisible={{
+              outline: "2px solid",
+              outlineColor: "brand.500",
+              outlineOffset: "2px",
+            }}
+            style={{ aspectRatio: "4 / 3" }}
+          >
+            <Flex
+              align="center"
+              justify="center"
+              w="11"
+              h="11"
+              borderRadius="full"
+              bg="surface"
+              borderWidth="1px"
+              borderColor="ink.200"
+            >
+              <ImagePlus size={22} />
+            </Flex>
+            <Text fontSize="sm" fontWeight="medium">
+              Arrastrá una foto o hacé clic
+            </Text>
+            <Text fontSize="2xs">{ayuda}</Text>
+          </chakra.button>
+        )}
+
+        {subiendo && (
+          <Flex
+            position="absolute"
+            inset="0"
+            align="center"
+            justify="center"
+            direction="column"
+            gap="2"
+            borderRadius="lg"
+            bg="surface"
+            color="ink.700"
+            fontSize="sm"
+            fontWeight="medium"
+            role="status"
+          >
+            <Spinner size="md" color="brand.500" />
+            Subiendo…
+          </Flex>
+        )}
+
+        {arrastrando && !subiendo && (
+          <Flex
+            position="absolute"
+            inset="0"
+            align="center"
+            justify="center"
+            borderRadius="lg"
+            borderWidth="2px"
+            borderStyle="dashed"
+            borderColor="brand.500"
+            bg="brand.subtle"
+            color="brand.fg"
+            fontSize="sm"
+            fontWeight="semibold"
+            pointerEvents="none"
+          >
+            Soltá la imagen
+          </Flex>
+        )}
+      </Box>
+
+      {url && !subiendo && (
+        <Button
+          type="button"
+          size="xs"
+          variant="outline"
+          colorPalette="brand"
+          alignSelf="flex-start"
+          onClick={() => input.current?.click()}
+        >
+          <ImagePlus size={14} /> Cambiar foto
+        </Button>
+      )}
+
+      <input
+        ref={input}
+        id={id}
+        type="file"
+        accept="image/jpeg,image/png,image/webp,image/gif,image/avif,image/bmp"
+        hidden
+        aria-label={etiqueta}
+        onChange={(evento) => void subir(evento.target.files?.[0])}
+      />
+
+      {error && (
+        <Text fontSize="xs" color="danger.fg" role="alert">
+          {error}
+        </Text>
+      )}
+
+      <VisorFoto
+        url={ampliada ? url : null}
+        titulo={`Foto ${etiqueta.toLowerCase()}`}
+        onCerrar={() => setAmpliada(false)}
+      />
+    </Stack>
   );
 }

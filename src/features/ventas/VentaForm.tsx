@@ -707,7 +707,7 @@ function BuscadorItemsModal({
                     px="3"
                     py="2"
                     borderRadius="md"
-                    bg={activo ? "brand.50" : "transparent"}
+                    bg={activo ? "brand.subtle" : "transparent"}
                     opacity={noVendible ? 0.6 : 1}
                     cursor={noVendible ? "not-allowed" : "pointer"}
                     onMouseDown={(evento: React.MouseEvent) => evento.preventDefault()}
@@ -765,7 +765,7 @@ function BuscadorItemsModal({
                     px="3"
                     py="2"
                     borderRadius="md"
-                    bg={activo ? "brand.50" : "transparent"}
+                    bg={activo ? "brand.subtle" : "transparent"}
                     onMouseDown={(evento: React.MouseEvent) => evento.preventDefault()}
                     onMouseEnter={() => setIndiceActivo(indice)}
                     onClick={() => elegirServicio(servicio)}
@@ -894,7 +894,7 @@ function FilaVenta({
   return (
     <Table.Row
       h={ALTO_FILA}
-      bg={error ? "red.50" : "white"}
+      bg={error ? "danger.subtle" : "surface"}
       data-linea-key={linea.key}
       opacity={ocupada ? 1 : 0.85}
     >
@@ -930,7 +930,7 @@ function FilaVenta({
             autoComplete="off"
             aria-label={`Código de la fila ${indice}`}
             aria-busy={resolviendoSku}
-            borderColor={error ? "red.300" : undefined}
+            borderColor={error ? "danger.emphasized" : undefined}
           />
         )}
         {resolviendoSku && (
@@ -948,7 +948,7 @@ function FilaVenta({
             </Text>
           </Box>
         ) : error ? (
-          <Text fontSize="2xs" color="red.600" fontWeight="medium">
+          <Text fontSize="2xs" color="danger.fg" fontWeight="medium">
             {error}
           </Text>
         ) : conAyuda ? (
@@ -959,12 +959,12 @@ function FilaVenta({
           vacio
         )}
         {ocupada && error && (
-          <Text fontSize="2xs" color="red.600" fontWeight="medium" role="alert">
+          <Text fontSize="2xs" color="danger.fg" fontWeight="medium" role="alert">
             {error}
           </Text>
         )}
         {ocupada && !error && superaStock && (
-          <Text fontSize="2xs" color="orange.600" fontWeight="medium">
+          <Text fontSize="2xs" color="warning.fg" fontWeight="medium">
             Supera el stock disponible ({formatCantidad(stock)}).
           </Text>
         )}
@@ -1073,7 +1073,7 @@ function PanelAltaRapida({
   return (
     <Collapsible.Root open={abierto}>
       <Collapsible.Content>
-        <Box mt="2" p="3" borderWidth="1px" borderColor="brand.200" borderRadius="md" bg="brand.50">
+        <Box mt="2" p="3" borderWidth="1px" borderColor="brand.emphasized" borderRadius="md" bg="brand.subtle">
           <Flex justify="space-between" align="center" mb="2">
             <Text fontSize="xs" fontWeight="bold" color="ink.900">
               {titulo}
@@ -1734,7 +1734,7 @@ export function VentaForm({
             )}
 
             {/* ── Datos de la venta ───────────────────────────────────────── */}
-            <Box borderWidth="1px" borderColor="ink.200" borderRadius="lg" p="4" bg="white">
+            <Box borderWidth="1px" borderColor="ink.200" borderRadius="lg" p="4" bg="surface">
               <Box>
                 <Campo
                   id={ID.cliente}
@@ -1813,7 +1813,7 @@ export function VentaForm({
                             w="full"
                             maxW="34rem"
                             mt="1"
-                            bg="white"
+                            bg="surface"
                             borderWidth="1px"
                             borderColor="ink.200"
                             borderRadius="md"
@@ -1828,7 +1828,7 @@ export function VentaForm({
                                 <Skeleton h="8" borderRadius="md" />
                               </Stack>
                             ) : clientesBusqueda.isError ? (
-                              <Text fontSize="xs" color="red.600" px="3" py="2">
+                              <Text fontSize="xs" color="danger.fg" px="3" py="2">
                                 No se pudo buscar clientes.
                               </Text>
                             ) : !clientesBusqueda.data?.length ? (
@@ -1844,7 +1844,7 @@ export function VentaForm({
                                   px="3"
                                   py="2"
                                   cursor="pointer"
-                                  _hover={{ bg: "brand.50" }}
+                                  _hover={{ bg: "brand.subtle" }}
                                   onMouseDown={(evento: React.MouseEvent) => evento.preventDefault()}
                                   onClick={() => {
                                     setCliente(c);
@@ -1898,7 +1898,7 @@ export function VentaForm({
                         setNuevoCliente((previo) => ({ ...previo, documento: evento.target.value }))
                       }
                       placeholder="Cédula/RUC"
-                      bg="white"
+                      bg="surface"
                     />
                   </Campo>
                   <Campo etiqueta="Razón social">
@@ -1909,7 +1909,7 @@ export function VentaForm({
                         setNuevoCliente((previo) => ({ ...previo, razonSocial: evento.target.value }))
                       }
                       placeholder="Si es empresa"
-                      bg="white"
+                      bg="surface"
                     />
                   </Campo>
                   <Campo etiqueta="Nombres">
@@ -1919,7 +1919,7 @@ export function VentaForm({
                       onChange={(evento) =>
                         setNuevoCliente((previo) => ({ ...previo, nombres: evento.target.value }))
                       }
-                      bg="white"
+                      bg="surface"
                     />
                   </Campo>
                   <Campo etiqueta="Apellidos">
@@ -1929,7 +1929,7 @@ export function VentaForm({
                       onChange={(evento) =>
                         setNuevoCliente((previo) => ({ ...previo, apellidos: evento.target.value }))
                       }
-                      bg="white"
+                      bg="surface"
                     />
                   </Campo>
                   <Campo etiqueta="Teléfono">
@@ -1940,7 +1940,7 @@ export function VentaForm({
                         setNuevoCliente((previo) => ({ ...previo, telefono: evento.target.value }))
                       }
                       placeholder="0981 000 000"
-                      bg="white"
+                      bg="surface"
                     />
                   </Campo>
                   <Campo etiqueta="Correo">
@@ -1951,7 +1951,7 @@ export function VentaForm({
                       onChange={(evento) =>
                         setNuevoCliente((previo) => ({ ...previo, email: evento.target.value }))
                       }
-                      bg="white"
+                      bg="surface"
                     />
                   </Campo>
                 </Grid>
@@ -2262,7 +2262,7 @@ export function VentaForm({
                           }))
                         }
                         placeholder="Opcional"
-                        bg="white"
+                        bg="surface"
                       />
                     </Campo>
                     <Campo etiqueta="Categoría">
@@ -2275,7 +2275,7 @@ export function VentaForm({
                               categoriaId: evento.target.value ? Number(evento.target.value) : null,
                             }))
                           }
-                          bg="white"
+                          bg="surface"
                         >
                           <option value="">Sin categoría</option>
                           {categorias.data?.map((cat) => (
@@ -2295,7 +2295,7 @@ export function VentaForm({
                           setNuevoProducto((previo) => ({ ...previo, nombre: evento.target.value }))
                         }
                         placeholder="Ej.: Amoxicilina 500 mg"
-                        bg="white"
+                        bg="surface"
                       />
                     </Campo>
                     <Campo etiqueta="Presentación">
@@ -2308,7 +2308,7 @@ export function VentaForm({
                             presentacion: evento.target.value,
                           }))
                         }
-                        bg="white"
+                        bg="surface"
                       />
                     </Campo>
                     <Campo etiqueta="Unidad">
@@ -2321,7 +2321,7 @@ export function VentaForm({
                               unidadMedida: evento.target.value,
                             }))
                           }
-                          bg="white"
+                          bg="surface"
                         >
                           {UNIDADES_MEDIDA.map((unidad) => (
                             <option key={unidad} value={unidad}>
@@ -2354,7 +2354,7 @@ export function VentaForm({
                               porcentajeIva: evento.target.value,
                             }))
                           }
-                          bg="white"
+                          bg="surface"
                         >
                           <option value="10">10 %</option>
                           <option value="5">5 %</option>
@@ -2373,7 +2373,7 @@ export function VentaForm({
                     borderWidth="1px"
                     borderColor="ink.200"
                     borderRadius="md"
-                    bg="white"
+                    bg="surface"
                   >
                     <Text fontSize="xs" fontWeight="medium" color="ink.900">
                       Controla lote y vencimiento
@@ -2420,7 +2420,7 @@ export function VentaForm({
                 borderWidth="1px"
                 borderColor="ink.200"
                 borderRadius="md"
-                bg="white"
+                bg="surface"
               >
                 <Table.Root size="sm" minW="48rem">
                   <Table.Header position="sticky" top="0" zIndex="1" bg="ink.50">

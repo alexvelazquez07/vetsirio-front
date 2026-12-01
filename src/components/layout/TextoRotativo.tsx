@@ -175,7 +175,7 @@ function Cursor() {
       w="3px"
       h="0.82em"
       ml="2px"
-      bg="brand.200"
+      bg="brand.emphasized"
       verticalAlign="-0.02em"
       animation="vetsirio-cursor 1.1s steps(2, start) infinite"
     />

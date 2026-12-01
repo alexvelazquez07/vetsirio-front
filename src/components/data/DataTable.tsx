@@ -229,7 +229,7 @@ export function DataTable<TData>({
                   borderColor="ink.200"
                   borderRadius="md"
                   p="3.5"
-                  bg="white"
+                  bg="surface"
                   onClick={() => onFilaClick?.(fila.original)}
                   cursor={onFilaClick ? "pointer" : "default"}
                   _active={{ bg: "ink.50" }}

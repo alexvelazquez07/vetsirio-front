@@ -382,7 +382,7 @@ export function UsuarioForm({
                   borderRadius="md"
                   borderWidth="1px"
                   borderColor={activo ? "brand.500" : "ink.200"}
-                  bg={activo ? "brand.500" : "white"}
+                  bg={activo ? "brand.500" : "surface"}
                   color={activo ? "white" : "ink.600"}
                   fontSize="sm"
                   fontWeight="medium"

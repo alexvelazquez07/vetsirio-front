@@ -164,7 +164,7 @@ export function RegistroPage() {
 
   return (
     <Flex minH="100dvh" bg="ink.50" direction="column">
-      <Box bg="white" borderBottomWidth="1px" borderColor="ink.200">
+      <Box bg="surface" borderBottomWidth="1px" borderColor="ink.200">
         <Container maxW="5xl" py="4" px={{ base: "5", md: "6" }}>
           <Flex align="center" justify="space-between">
             <Link to="/login">
@@ -286,7 +286,7 @@ export function RegistroPage() {
           )}
 
           <Box
-            bg="white"
+            bg="surface"
             borderRadius="lg"
             borderWidth="1px"
             borderColor="ink.200"

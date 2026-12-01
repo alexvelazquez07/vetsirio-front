@@ -494,7 +494,7 @@ export function ConsultaForm({
                       top="100%"
                       mt="1"
                       w="full"
-                      bg="white"
+                      bg="surface"
                       borderWidth="1px"
                       borderColor="ink.200"
                       borderRadius="md"
@@ -532,10 +532,10 @@ export function ConsultaForm({
                     </Box>
                   )}
                   {pacienteSeleccionado && (
-                    <Flex mt="2" p="3" bg="brand.50" borderRadius="md" gap="2" align="center">
+                    <Flex mt="2" p="3" bg="brand.subtle" borderRadius="md" gap="2" align="center">
                       <Box minW="0" flex="1">
-                        <Text fontWeight="semibold" color="brand.900">{pacienteSeleccionado.nombre}</Text>
-                        <Text fontSize="xs" color="brand.800">
+                        <Text fontWeight="semibold" color="brand.fg">{pacienteSeleccionado.nombre}</Text>
+                        <Text fontSize="xs" color="brand.fg">
                           {pacienteSeleccionado.especie?.nombre ?? "Especie sin registrar"} · Responsable: {responsable}
                         </Text>
                       </Box>
@@ -774,7 +774,7 @@ export function ConsultaForm({
                     </Flex>
                   ))}
                   {archivosNuevos.map((archivo, indice) => (
-                    <Flex key={`${archivo.name}-${indice}`} align="center" gap="3" p="3" borderWidth="1px" borderColor="brand.200" borderRadius="md" bg="brand.50">
+                    <Flex key={`${archivo.name}-${indice}`} align="center" gap="3" p="3" borderWidth="1px" borderColor="brand.emphasized" borderRadius="md" bg="brand.subtle">
                       <Badge colorPalette={archivo.type === "application/pdf" ? "red" : "blue"} variant="subtle">
                         {archivo.type === "application/pdf" ? "PDF" : "Imagen"}
                       </Badge>
@@ -864,7 +864,7 @@ function Campo({
   return (
     <Box gridColumn={anchoCompleto ? { md: "1 / -1" } : undefined}>
       <Text as="label" display="block" mb="1.5" fontSize="sm" fontWeight="medium" color="ink.700">
-        {etiqueta}{requerido && <chakra.span color="red.600"> *</chakra.span>}
+        {etiqueta}{requerido && <chakra.span color="danger.fg"> *</chakra.span>}
       </Text>
       {children}
     </Box>

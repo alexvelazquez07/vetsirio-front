@@ -163,7 +163,7 @@ export function InventarioReporte({
             <Text
               textAlign="right"
               fontVariantNumeric="tabular-nums"
-              color={hayDiferencia ? "red.600" : "ink.500"}
+              color={hayDiferencia ? "danger.fg" : "ink.500"}
               fontWeight={hayDiferencia ? "semibold" : "normal"}
             >
               {formatCantidad(row.original.diferencia, 4)}
@@ -671,7 +671,7 @@ export function InventarioReporte({
                         <Table.Cell
                           textAlign="right"
                           fontVariantNumeric="tabular-nums"
-                          color={lote.vencido ? "red.600" : "orange.600"}
+                          color={lote.vencido ? "danger.fg" : "warning.fg"}
                           fontWeight="semibold"
                         >
                           {lote.dias ?? "—"}

@@ -107,7 +107,7 @@ export function MenuUsuario() {
       </MenuTrigger>
 
       <MenuContent
-        bg="white"
+        bg="surface"
         borderColor="ink.200"
         boxShadow="xl"
         p="0"
@@ -121,7 +121,7 @@ export function MenuUsuario() {
           py="3.5"
           backgroundGradient="to-br"
           gradientFrom="brand.subtle"
-          gradientTo="white"
+          gradientTo="surface"
           borderBottomWidth="1px"
           borderColor="ink.200"
         >

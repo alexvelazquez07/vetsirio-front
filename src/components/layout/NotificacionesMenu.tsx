@@ -156,7 +156,7 @@ export function NotificacionesMenu() {
       </PopoverTrigger>
 
       <PopoverContent
-        bg="white"
+        bg="surface"
         borderColor="ink.200"
         borderRadius="xl"
         boxShadow="xl"
@@ -309,7 +309,7 @@ function ItemNotificacion({
       py="3"
       textAlign="left"
       cursor="pointer"
-      bg={notificacion.leida ? "white" : "brand.subtle"}
+      bg={notificacion.leida ? "surface" : "brand.subtle"}
       borderBottomWidth="1px"
       borderColor="ink.100"
       transition="background 0.15s ease"

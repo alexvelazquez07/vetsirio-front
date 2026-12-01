@@ -430,7 +430,7 @@ export function ConteoFisico({
                   return (
                     <Table.Row
                       key={producto.id}
-                      bg={hayDiferencia ? "red.50" : undefined}
+                      bg={hayDiferencia ? "danger.subtle" : undefined}
                     >
                       <Table.Cell>
                         <Text fontSize="sm" fontWeight="medium" color="ink.900">
@@ -470,7 +470,7 @@ export function ConteoFisico({
                       <Table.Cell
                         textAlign="right"
                         fontVariantNumeric="tabular-nums"
-                        color={hayDiferencia ? "red.600" : "ink.500"}
+                        color={hayDiferencia ? "danger.fg" : "ink.500"}
                         fontWeight={hayDiferencia ? "semibold" : "normal"}
                       >
                         {diferencia === null
@@ -480,7 +480,7 @@ export function ConteoFisico({
                       <Table.Cell
                         textAlign="right"
                         fontVariantNumeric="tabular-nums"
-                        color={hayDiferencia ? "red.600" : "ink.500"}
+                        color={hayDiferencia ? "danger.fg" : "ink.500"}
                       >
                         {diferencia === null
                           ? "—"

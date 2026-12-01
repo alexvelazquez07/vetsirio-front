@@ -161,7 +161,7 @@ export function CobroVenta({
   }
 
   return (
-    <Box borderWidth="1px" borderColor="ink.200" borderRadius="lg" p="3.5" bg="white">
+    <Box borderWidth="1px" borderColor="ink.200" borderRadius="lg" p="3.5" bg="surface">
       <Flex align="center" justify="space-between" gap="2" mb="2.5">
         <Text fontSize="sm" fontWeight="bold" color="ink.900">
           Cobro
@@ -185,7 +185,7 @@ export function CobroVenta({
             <chakra.span
               fontWeight="semibold"
               fontVariantNumeric="tabular-nums"
-              color={saldo > 0 ? "orange.700" : "green.700"}
+              color={saldo > 0 ? "warning.fg" : "success.fg"}
             >
               {formatear(saldo)}
             </chakra.span>
@@ -210,7 +210,7 @@ export function CobroVenta({
           />
         </Box>
         {sobrecobro > 0 && (
-          <Text fontSize="2xs" color="red.600" mt="1" role="alert">
+          <Text fontSize="2xs" color="danger.fg" mt="1" role="alert">
             Los cobros superan el total en {formatear(sobrecobro)}. Revisá los montos.
           </Text>
         )}
@@ -276,7 +276,7 @@ export function CobroVenta({
         </Text>
       ) : cobradoPorCompleto ? (
         sobrecobro === 0 && (
-          <Text fontSize="xs" color="green.700" mt="3">
+          <Text fontSize="xs" color="success.fg" mt="3">
             La venta está cobrada por completo.
           </Text>
         )
@@ -328,8 +328,8 @@ export function CobroVenta({
                     borderWidth="1px"
                     borderRadius="md"
                     borderColor={activo ? "brand.500" : "ink.200"}
-                    bg={activo ? "brand.50" : "white"}
-                    color={activo ? "brand.700" : "ink.600"}
+                    bg={activo ? "brand.subtle" : "surface"}
+                    color={activo ? "brand.fg" : "ink.600"}
                     fontSize="2xs"
                     fontWeight={activo ? "semibold" : "medium"}
                     cursor="pointer"
@@ -370,7 +370,7 @@ export function CobroVenta({
               decimales={decimales}
             />
             {excede && (
-              <Text fontSize="2xs" color="red.600" mt="0.5" role="alert">
+              <Text fontSize="2xs" color="danger.fg" mt="0.5" role="alert">
                 El monto supera el saldo ({formatear(saldo)}).
               </Text>
             )}
@@ -414,12 +414,12 @@ export function CobroVenta({
                 </Flex>
               )}
               {vuelto > 0 && (
-                <Text fontSize="xs" fontWeight="semibold" color="green.700" mt="1" aria-live="polite">
+                <Text fontSize="xs" fontWeight="semibold" color="success.fg" mt="1" aria-live="polite">
                   Vuelto: {formatear(vuelto)}
                 </Text>
               )}
               {falta > 0 && (
-                <Text fontSize="xs" fontWeight="medium" color="orange.700" mt="1" aria-live="polite">
+                <Text fontSize="xs" fontWeight="medium" color="warning.fg" mt="1" aria-live="polite">
                   Faltan {formatear(falta)} para cubrir el monto.
                 </Text>
               )}

@@ -827,7 +827,7 @@ function ResumenSolicitud({ solicitud }: { solicitud: SolicitudAdmin }) {
       {solicitud.comentario && (
         <Box
           mt="3"
-          bg="white"
+          bg="surface"
           borderLeftWidth="3px"
           borderColor="brand.400"
           borderRadius="sm"
@@ -1845,16 +1845,16 @@ function FormularioPrecio({
           <Box
             px="4"
             py="3"
-            bg={ahorro > 0 ? "green.50" : "ink.50"}
+            bg={ahorro > 0 ? "success.subtle" : "ink.50"}
             borderRadius="md"
             borderWidth="1px"
-            borderColor={ahorro > 0 ? "green.200" : "ink.200"}
+            borderColor={ahorro > 0 ? "success.emphasized" : "ink.200"}
           >
             <Text fontSize="sm" color="ink.700">
               {ahorro > 0 ? (
                 <>
                   El plan anual ahorra{" "}
-                  <chakra.span fontWeight="semibold" color="green.700">
+                  <chakra.span fontWeight="semibold" color="success.fg">
                     {formatMoneda(ahorro)}
                   </chakra.span>{" "}
                   frente a pagar 12 meses del plan mensual (
@@ -1911,10 +1911,10 @@ function PrecioActual({
       gap="2"
       px="4"
       py="3"
-      bg={destacado ? "purple.50" : "brand.50"}
+      bg={destacado ? "purple.subtle" : "brand.subtle"}
       borderRadius="md"
       borderWidth="1px"
-      borderColor={destacado ? "purple.100" : "brand.100"}
+      borderColor={destacado ? "purple.muted" : "brand.muted"}
     >
       <Text fontSize="xs" color="ink.500" fontWeight="medium">
         {etiqueta}
@@ -1922,7 +1922,7 @@ function PrecioActual({
       <Text
         fontSize="lg"
         fontWeight="bold"
-        color={destacado ? "purple.700" : "brand.700"}
+        color={destacado ? "purple.fg" : "brand.fg"}
         fontVariantNumeric="tabular-nums"
       >
         {precio === null

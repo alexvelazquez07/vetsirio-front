@@ -115,7 +115,7 @@ function TarjetaResumen({
 }) {
   return (
     <Box
-      bg="white"
+      bg="surface"
       borderWidth="1px"
       borderColor="ink.200"
       borderRadius="xl"
@@ -586,7 +586,7 @@ export function VentasPage() {
                   </>
                 )}
                 {!siguienteNumero.data.puedeEmitirFactura && siguienteNumero.data.timbradoVencido && (
-                  <Text marginLeft="2" color="red.600" fontWeight="bold">Timbrado vencido</Text>
+                  <Text marginLeft="2" color="danger.fg" fontWeight="bold">Timbrado vencido</Text>
                 )}
               </Box>
             )}

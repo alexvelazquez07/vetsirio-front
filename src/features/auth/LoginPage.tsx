@@ -15,9 +15,8 @@ import { useEffect, useState } from "react";
 import { useForm, type Resolver } from "react-hook-form";
 import { Link, useNavigate, useSearchParams } from "react-router-dom";
 
-import logoLoginMovil from "@/assets/img/02_VetSirio_logo_fondo_blanco.png";
-import logoLoginOscuro from "@/assets/img/06_logo_pantalla_login_transparente.png";
-import logoLoginClaro from "@/assets/img/06_logo_pantalla_login_transparente.png";
+import logoLoginTransparente from "@/assets/img/06_logo_pantalla_login_transparente.png";
+import { useLogoVetSirio } from "@/features/auth/useLogoVetSirio";
 import { LoginLoading } from "@/components/auth/LoginLoading";
 import { Alert } from "@/components/ui/alert";
 import { Checkbox } from "@/components/ui/checkbox";
@@ -28,6 +27,7 @@ import {
   olvidarEmailRecordado,
 } from "@/features/auth/emailRecordado";
 import { loginSchema, type LoginForm } from "@/lib/validaciones";
+import { rutaInicio } from "@/routes/inicioPorRol";
 
 /** Frases que rotan en el panel de marca. */
 const FRASES = [
@@ -49,9 +49,15 @@ const HUELLAS = [
   { x: 88, y: 36, giro: 78, retardo: 3.5 },
 ];
 
-/** Azul noche con un leve tinte del color de marca hacia la esquina inferior. */
+/**
+ * Azul noche con un leve tinte del color de marca hacia la esquina inferior.
+ *
+ * Va con tokens `noche` y no con `ink`: este panel conserva su color original
+ * en los dos modos, porque es una pieza de marca y no una superficie de la
+ * aplicación. Con `ink` se aclaraba en modo oscuro y el texto blanco se perdía.
+ */
 const COLOR_FONDO_PANEL =
-  "linear-gradient(160deg, var(--chakra-colors-ink-950, #0b1220) 0%, var(--chakra-colors-ink-950, #0b1220) 45%, color-mix(in srgb, var(--chakra-colors-brand-500) 24%, var(--chakra-colors-ink-950, #0b1220)) 100%)";
+  "linear-gradient(160deg, var(--chakra-colors-noche-950, #0A111C) 0%, var(--chakra-colors-noche-950, #0A111C) 45%, color-mix(in srgb, var(--chakra-colors-brand-500) 24%, var(--chakra-colors-noche-950, #0A111C)) 100%)";
 
 const anilloFoco =
   "0 0 0 3px color-mix(in srgb, var(--chakra-colors-brand-500) 18%, transparent)";
@@ -98,7 +104,8 @@ const ESTILOS_ANIMACION = `
  * derecho y el panel ocupa exactamente el resto.
  */
 export function LoginPage() {
-  const { login, autenticado, cargando } = useAuth();
+  const logoFormulario = useLogoVetSirio();
+  const { login, autenticado, cargando, usuario, puede } = useAuth();
   const navegar = useNavigate();
   const [parametros] = useSearchParams();
 
@@ -124,9 +131,9 @@ export function LoginPage() {
   // Si ya hay sesión, mostrar el login obliga a un clic de más.
   useEffect(() => {
     if (autenticado) {
-      navegar("/", { replace: true });
+      navegar(rutaInicio(usuario?.rol.nombre, puede), { replace: true });
     }
-  }, [autenticado, navegar]);
+  }, [autenticado, navegar, usuario, puede]);
 
   const sesionExpirada = parametros.get("sesion") === "expirada";
   const registrado = parametros.get("registrado") === "1";
@@ -145,9 +152,10 @@ export function LoginPage() {
       } else {
         olvidarEmailRecordado();
       }
-      // Si el login funciona, `login` navega al inicio y este componente se
-      // desmonta. La capa de carga sigue montada durante la transición para
-      // que no se vea el parpadeo del formulario mientras carga el dashboard.
+      // Si el login funciona, `login` navega a la pantalla de inicio del rol y
+      // este componente se desmonta. La capa de carga sigue montada durante la
+      // transición para que no se vea el parpadeo del formulario mientras carga
+      // el módulo de destino.
     } catch (error) {
       setErrorGeneral(
         error instanceof Error
@@ -182,7 +190,7 @@ export function LoginPage() {
         justify="center"
         px={{ base: "6", md: "10", xl: "12" }}
         py={{ base: "8", md: "12" }}
-        bg="white"
+        bg="surface"
       >
         <Box w="full" maxW="24rem" mx="auto">
           {/* En escritorio la marca vive en el panel; aquí sólo en pantallas
@@ -191,7 +199,7 @@ export function LoginPage() {
               para no deformarla. */}
           <Box display={{ base: "block", lg: "none" }} mb="8">
             <chakra.img
-              src={logoLoginMovil}
+              src={logoFormulario}
               alt="VetSirio — gestión veterinaria"
               display="block"
               w="full"
@@ -332,7 +340,7 @@ export function LoginPage() {
                 <Text
                   fontSize="sm"
                   color="ink.600"
-                  _hover={{ color: "brand.700", textDecoration: "underline" }}
+                  _hover={{ color: "brand.fg", textDecoration: "underline" }}
                 >
                   ¿Olvidaste tu contraseña?
                 </Text>
@@ -366,7 +374,7 @@ export function LoginPage() {
             ¿Todavía no tenés cuenta?{" "}
             <Link to="/registro">
               <chakra.span
-                color="brand.700"
+                color="brand.fg"
                 fontWeight="semibold"
                 _hover={{ textDecoration: "underline" }}
               >
@@ -439,7 +447,7 @@ function PanelMarca() {
         px={{ lg: "12", xl: "16" }}
         py="12"
       >
-        <Marca oscuro />
+        <Marca />
 
         <Flex direction="column" justify="center" flex="1" py="10">
           <Text
@@ -455,7 +463,7 @@ function PanelMarca() {
 
           <FraseRotativa />
 
-          <Text color="ink.300" mt="4" maxW="26rem" lineHeight="1.65">
+          <Text color="noche.300" mt="4" maxW="26rem" lineHeight="1.65">
             Agenda, historia clínica, inventario y facturación en un solo lugar,
             con los datos de tu veterinaria aislados de los demás.
           </Text>
@@ -465,7 +473,7 @@ function PanelMarca() {
 
         <Box aria-hidden="true">
           <LineaLatido />
-          <Text color="ink.400" fontSize="xs" mt="3">
+          <Text color="noche.400" fontSize="xs" mt="3">
             Agenda · Historia clínica · Inventario · Facturación
           </Text>
         </Box>
@@ -576,14 +584,14 @@ function LineaLatido() {
 }
 
 /**
- * Logo del producto. Se muestra con su tamaño original, sin escalarlo ni
- * recortarlo. `alignSelf="flex-start"` evita que el contenedor flex en
- * columna lo estire a todo el ancho del panel.
+ * Logo del producto sobre el panel de marca. El panel es oscuro en los dos
+ * modos, así que siempre usa la versión transparente. `alignSelf="flex-start"`
+ * evita que el contenedor flex en columna lo estire a todo el ancho.
  */
-function Marca({ oscuro = false }: { oscuro?: boolean }) {
+function Marca() {
   return (
     <chakra.img
-      src={oscuro ? logoLoginOscuro : logoLoginClaro}
+      src={logoLoginTransparente}
       alt="VetSirio — gestión veterinaria"
       display="block"
       alignSelf="flex-start"

@@ -196,10 +196,10 @@ function TarjetaBienvenida({
             role="status"
             aria-live="polite"
             aria-label={`Bienvenido de vuelta, ${nombreCompleto}`}
-            bg="white"
+            bg="surface"
             rounded="2xl"
             borderWidth="1px"
-            borderColor="brand.200"
+            borderColor="brand.emphasized"
             boxShadow="xl"
             overflow="hidden"
             style={{

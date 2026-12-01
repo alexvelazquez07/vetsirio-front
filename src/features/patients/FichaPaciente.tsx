@@ -395,7 +395,7 @@ function FichaContenido({
                   Datos del paciente
                 </PanelTitulo>
                 <Box
-                  bg="white"
+                  bg="surface"
                   borderWidth="1px"
                   borderColor="ink.200"
                   borderRadius="xl"
@@ -528,7 +528,7 @@ function FichaContenido({
                 {datos.grooming.map((sesion) => (
                   <Box
                     key={sesion.id}
-                    bg="white"
+                    bg="surface"
                     borderWidth="1px"
                     borderColor="ink.200"
                     borderRadius="xl"
@@ -751,7 +751,7 @@ function TarjetaEstadistica({
 
   return (
     <Box
-      bg="white"
+      bg="surface"
       borderWidth="1px"
       borderColor="ink.200"
       borderRadius="xl"
@@ -795,7 +795,7 @@ function GraficoActividad({ actividad }: { actividad: { mes: string; consultas: 
 
   return (
     <Box
-      bg="white"
+      bg="surface"
       borderWidth="1px"
       borderColor="ink.200"
       borderRadius="xl"
@@ -846,7 +846,7 @@ function PanelTitulo({
 }) {
   return (
     <Flex align="center" gap="2" mb="2.5" mt={mt} color="ink.800">
-      <Box color="brand.600">{icono}</Box>
+      <Box color="brand.fg">{icono}</Box>
       <Text fontSize="sm" fontWeight="semibold">
         {children}
       </Text>
@@ -878,7 +878,7 @@ function Nota({
 }) {
   return (
     <Box
-      bg={tono === "warning" ? "warning.subtle" : "white"}
+      bg={tono === "warning" ? "warning.subtle" : "surface"}
       borderWidth="1px"
       borderColor={tono === "warning" ? "warning.muted" : "ink.200"}
       borderRadius="xl"
@@ -901,7 +901,7 @@ function FilaConsulta({ consulta }: { consulta: FichaConsulta }) {
     <Flex
       align="start"
       gap="3"
-      bg="white"
+      bg="surface"
       borderWidth="1px"
       borderColor="ink.200"
       borderRadius="xl"
@@ -932,7 +932,7 @@ function FilaConsulta({ consulta }: { consulta: FichaConsulta }) {
 
 function TarjetaConsulta({ consulta }: { consulta: FichaConsulta }) {
   return (
-    <Box bg="white" borderWidth="1px" borderColor="ink.200" borderRadius="xl" p="4" boxShadow="xs">
+    <Box bg="surface" borderWidth="1px" borderColor="ink.200" borderRadius="xl" p="4" boxShadow="xs">
       <Flex align="start" gap="3">
         <IconoRedondo color="info">
           <Stethoscope size={17} />
@@ -1022,7 +1022,7 @@ function TarjetaVacuna({ vacuna }: { vacuna: FichaVacunacion }) {
   const vencida = proxima ? yaPaso(proxima) : false;
 
   return (
-    <Box bg="white" borderWidth="1px" borderColor="ink.200" borderRadius="xl" p="4" boxShadow="xs">
+    <Box bg="surface" borderWidth="1px" borderColor="ink.200" borderRadius="xl" p="4" boxShadow="xs">
       <Flex align="start" gap="3">
         <IconoRedondo color="success">
           <Syringe size={16} />
@@ -1068,7 +1068,7 @@ function TarjetaTratamiento({ tratamiento }: { tratamiento: FichaTratamiento }) 
   const porcentaje = total === 0 ? 0 : Math.round((administradas / total) * 100);
 
   return (
-    <Box bg="white" borderWidth="1px" borderColor="ink.200" borderRadius="xl" p="4" boxShadow="xs">
+    <Box bg="surface" borderWidth="1px" borderColor="ink.200" borderRadius="xl" p="4" boxShadow="xs">
       <Flex align="start" gap="3">
         <IconoRedondo color={tratamiento.activo ? "warning" : "ink"}>
           <ClipboardList size={16} />
@@ -1133,7 +1133,7 @@ function FilaCita({ cita, pasada = false }: { cita: FichaCita; pasada?: boolean 
     <Flex
       align="center"
       gap="3"
-      bg="white"
+      bg="surface"
       borderWidth="1px"
       borderColor="ink.200"
       borderRadius="xl"
@@ -1204,7 +1204,7 @@ function FichaCargando({ onVolver }: { onVolver: () => void }) {
 
 function CabeceraVolver({ onVolver }: { onVolver: () => void }) {
   return (
-    <Flex align="center" gap="3" px="4" py="4" bg="white" borderBottomWidth="1px" borderColor="ink.200">
+    <Flex align="center" gap="3" px="4" py="4" bg="surface" borderBottomWidth="1px" borderColor="ink.200">
       <chakra.button
         type="button"
         onClick={onVolver}
@@ -1235,7 +1235,7 @@ function SinDatos({ texto }: { texto: string }) {
       align="center"
       justify="center"
       textAlign="center"
-      bg="white"
+      bg="surface"
       borderWidth="1px"
       borderStyle="dashed"
       borderColor="ink.200"

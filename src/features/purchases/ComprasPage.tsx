@@ -130,7 +130,7 @@ function TarjetaResumen({
 }) {
   return (
     <Box
-      bg="white"
+      bg="surface"
       borderWidth="1px"
       borderColor="ink.200"
       borderRadius="xl"
@@ -188,7 +188,7 @@ function Tarjeta({
   children: React.ReactNode;
 }) {
   return (
-    <Box bg="white" borderWidth="1px" borderColor="ink.200" borderRadius="xl" overflow="hidden">
+    <Box bg="surface" borderWidth="1px" borderColor="ink.200" borderRadius="xl" overflow="hidden">
       {titulo && (
         <Flex
           align="center"
@@ -208,8 +208,8 @@ function Tarjeta({
                 w="8"
                 h="8"
                 borderRadius="lg"
-                bg="brand.50"
-                color="brand.600"
+                bg="brand.subtle"
+                color="brand.fg"
               >
                 <Icono size={16} />
               </Flex>
@@ -303,7 +303,7 @@ function DetalleCompraDialog({
           px={{ base: "4", md: "6" }}
           py="5"
           pr={{ base: "14", md: "16" }}
-          bg="white"
+          bg="surface"
           borderBottomWidth="1px"
           borderColor="ink.200"
           flexShrink="0"
@@ -546,7 +546,7 @@ function DetalleCompraDialog({
           py="4"
           borderTopWidth="1px"
           borderColor="ink.200"
-          bg="white"
+          bg="surface"
           gap="2"
           flexWrap="wrap"
           flexShrink="0"
