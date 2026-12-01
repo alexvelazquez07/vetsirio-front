@@ -38,7 +38,7 @@ export function CampoBusqueda({
         pl="9"
         h="10"
         w="full"
-        bg="white"
+        bg="surface"
         borderWidth="1px"
         borderColor="ink.200"
         borderRadius="md"

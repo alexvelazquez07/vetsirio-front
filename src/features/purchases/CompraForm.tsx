@@ -436,7 +436,7 @@ function BuscadorProductosModal({
                     px="3"
                     py="2"
                     borderRadius="md"
-                    bg={activo ? "brand.50" : "transparent"}
+                    bg={activo ? "brand.subtle" : "transparent"}
                     onMouseDown={(evento: React.MouseEvent) => evento.preventDefault()}
                     onMouseEnter={() => setIndiceActivo(indice)}
                     onClick={() => elegir(producto)}
@@ -559,7 +559,7 @@ function FilaCompra({
   return (
     <Table.Row
       h={ALTO_FILA}
-      bg={error ? "red.50" : "white"}
+      bg={error ? "danger.subtle" : "surface"}
       data-linea-key={linea.key}
       opacity={producto ? 1 : 0.85}
     >
@@ -597,7 +597,7 @@ function FilaCompra({
             autoComplete="off"
             aria-label={`SKU de la fila ${indice}`}
             aria-busy={resolviendoSku}
-            borderColor={error ? "red.300" : undefined}
+            borderColor={error ? "danger.emphasized" : undefined}
           />
         )}
         {resolviendoSku && (
@@ -621,7 +621,7 @@ function FilaCompra({
             </Text>
           </Box>
         ) : error ? (
-          <Text fontSize="2xs" color="red.600" fontWeight="medium">
+          <Text fontSize="2xs" color="danger.fg" fontWeight="medium">
             {error}
           </Text>
         ) : conAyuda ? (
@@ -634,7 +634,7 @@ function FilaCompra({
           </Text>
         )}
         {producto && error && (
-          <Text fontSize="2xs" color="red.600" fontWeight="medium" role="alert">
+          <Text fontSize="2xs" color="danger.fg" fontWeight="medium" role="alert">
             {error}
           </Text>
         )}
@@ -777,9 +777,9 @@ function PanelAltaRapida({
           mt="2"
           p="3"
           borderWidth="1px"
-          borderColor="brand.200"
+          borderColor="brand.emphasized"
           borderRadius="md"
-          bg="brand.50"
+          bg="brand.subtle"
         >
           <Flex justify="space-between" align="center" mb="2">
             <Text fontSize="xs" fontWeight="bold" color="ink.900">
@@ -1342,7 +1342,7 @@ export function CompraForm({
   const esPendiente = estadoCompra === "PENDIENTE";
 
   return (
-    <chakra.form id={formId} onSubmit={enviar} noValidate bg="white" p="4" borderRadius="xl" borderWidth="1px" borderColor="ink.200">
+    <chakra.form id={formId} onSubmit={enviar} noValidate bg="surface" p="4" borderRadius="xl" borderWidth="1px" borderColor="ink.200">
       <Stack gap="3">
         {errorGeneral && (
           <Alert status="error" rounded="md" title="No pudimos guardar la compra">
@@ -1476,7 +1476,7 @@ export function CompraForm({
                 }
                 placeholder="80012345-6"
                 inputMode="numeric"
-                bg="white"
+                bg="surface"
               />
             </Campo>
             <Campo etiqueta="Razón social" requerido>
@@ -1487,7 +1487,7 @@ export function CompraForm({
                   setNuevoProveedor((previo) => ({ ...previo, razonSocial: evento.target.value }))
                 }
                 placeholder="Distribuidora S.A."
-                bg="white"
+                bg="surface"
               />
             </Campo>
             <Campo etiqueta="Teléfono">
@@ -1498,7 +1498,7 @@ export function CompraForm({
                   setNuevoProveedor((previo) => ({ ...previo, telefono: evento.target.value }))
                 }
                 placeholder="0981 000 000"
-                bg="white"
+                bg="surface"
               />
             </Campo>
             <Campo etiqueta="Correo">
@@ -1510,7 +1510,7 @@ export function CompraForm({
                   setNuevoProveedor((previo) => ({ ...previo, email: evento.target.value }))
                 }
                 placeholder="compras@proveedor.com"
-                bg="white"
+                bg="surface"
               />
             </Campo>
           </Grid>
@@ -1693,7 +1693,7 @@ export function CompraForm({
                       setNuevoProducto((previo) => ({ ...previo, codigo: evento.target.value.toUpperCase() }))
                     }
                     placeholder="Opcional"
-                    bg="white"
+                    bg="surface"
                   />
                 </Campo>
                 <Campo etiqueta="Categoría">
@@ -1706,7 +1706,7 @@ export function CompraForm({
                           categoriaId: evento.target.value ? Number(evento.target.value) : null,
                         }))
                       }
-                      bg="white"
+                      bg="surface"
                     >
                       <option value="">Sin categoría</option>
                       {categorias.data?.map((cat) => (
@@ -1726,7 +1726,7 @@ export function CompraForm({
                       setNuevoProducto((previo) => ({ ...previo, nombre: evento.target.value }))
                     }
                     placeholder="Ej.: Amoxicilina 500 mg"
-                    bg="white"
+                    bg="surface"
                   />
                 </Campo>
                 <Campo etiqueta="Presentación">
@@ -1737,7 +1737,7 @@ export function CompraForm({
                       setNuevoProducto((previo) => ({ ...previo, presentacion: evento.target.value }))
                     }
                     placeholder="Caja x 20 comprimidos"
-                    bg="white"
+                    bg="surface"
                   />
                 </Campo>
                 <Campo etiqueta="Unidad">
@@ -1747,7 +1747,7 @@ export function CompraForm({
                       onChange={(evento) =>
                         setNuevoProducto((previo) => ({ ...previo, unidadMedida: evento.target.value }))
                       }
-                      bg="white"
+                      bg="surface"
                     >
                       {UNIDADES_MEDIDA.map((unidad) => (
                         <option key={unidad} value={unidad}>
@@ -1765,7 +1765,7 @@ export function CompraForm({
                       onChange={(evento) =>
                         setNuevoProducto((previo) => ({ ...previo, porcentajeIva: evento.target.value }))
                       }
-                      bg="white"
+                      bg="surface"
                     >
                       <option value="5">5 %</option>
                       <option value="10">10 %</option>
@@ -1776,7 +1776,7 @@ export function CompraForm({
                 </Campo>
               </Grid>
 
-              <Flex align="center" justify="space-between" gap="2" mt="2" p="2" borderWidth="1px" borderColor="ink.200" borderRadius="md" bg="white">
+              <Flex align="center" justify="space-between" gap="2" mt="2" p="2" borderWidth="1px" borderColor="ink.200" borderRadius="md" bg="surface">
                 <Text fontSize="xs" fontWeight="medium" color="ink.900">
                   Controla lote y vencimiento
                 </Text>
@@ -1825,7 +1825,7 @@ export function CompraForm({
             borderWidth="1px"
             borderColor="ink.200"
             borderRadius="md"
-            bg="white"
+            bg="surface"
           >
             <Table.Root size="sm" minW="60rem">
               <Table.Header position="sticky" top="0" zIndex="1" bg="ink.50">
@@ -1896,9 +1896,9 @@ export function CompraForm({
                 )}
               </Flex>
               {archivoUrl ? (
-                <Flex align="center" gap="2" p="1.5" borderWidth="1px" borderColor="green.200" bg="green.50" borderRadius="md">
+                <Flex align="center" gap="2" p="1.5" borderWidth="1px" borderColor="success.emphasized" bg="success.subtle" borderRadius="md">
                   <Paperclip size={13} color="var(--chakra-colors-green-700)" />
-                  <Text fontSize="xs" fontWeight="medium" color="green.800" truncate flex="1">
+                  <Text fontSize="xs" fontWeight="medium" color="success.fg" truncate flex="1">
                     Factura adjuntada
                   </Text>
                   <Button type="button" size="2xs" variant="outline" asChild>
@@ -1932,7 +1932,7 @@ export function CompraForm({
                 </>
               )}
               {errorArchivo && (
-                <Text fontSize="2xs" color="red.600" mt="0.5" role="alert">
+                <Text fontSize="2xs" color="danger.fg" mt="0.5" role="alert">
                   {errorArchivo}
                 </Text>
               )}

@@ -112,7 +112,7 @@ function TarjetaResumen({
 }) {
   return (
     <Box
-      bg="white"
+      bg="surface"
       borderWidth="1px"
       borderColor={alerta ? `${color}.200` : "ink.200"}
       borderRadius="xl"
@@ -218,7 +218,7 @@ function CeldaVencimiento({
       {primero && (
         <Text
           fontSize="xs"
-          color={vencido ? "red.700" : "orange.700"}
+          color={vencido ? "danger.fg" : "warning.fg"}
           mt="1"
           whiteSpace="nowrap"
         >
@@ -253,10 +253,10 @@ function CeldaVencimiento({
       p="1"
       m="-1"
       title="Ver lotes"
-      _hover={{ bg: vencido ? "red.100" : "orange.100" }}
+      _hover={{ bg: vencido ? "danger.subtle" : "warning.subtle" }}
       _focusVisible={{
         outline: "2px solid",
-        outlineColor: vencido ? "red.500" : "orange.500",
+        outlineColor: vencido ? "danger.solid" : "warning.solid",
         outlineOffset: "2px",
       }}
     >
@@ -724,7 +724,7 @@ export function ProductoPage() {
                 p="1.5"
                 borderRadius="md"
                 color="ink.500"
-                _hover={{ bg: "brand.subtle", color: "brand.700" }}
+                _hover={{ bg: "brand.subtle", color: "brand.fg" }}
                 aria-label={`Ver lotes de ${row.original.nombre}`}
                 title={`Ver lotes (${row.original.cantidadLotes})`}
               >
@@ -741,7 +741,7 @@ export function ProductoPage() {
               p="1.5"
               borderRadius="md"
               color="ink.500"
-              _hover={{ bg: "ink.100", color: "brand.600" }}
+              _hover={{ bg: "ink.100", color: "brand.fg" }}
               aria-label={`Ver ${row.original.nombre}`}
               title="Ver ficha"
             >
@@ -759,7 +759,7 @@ export function ProductoPage() {
                   p="1.5"
                   borderRadius="md"
                   color="ink.500"
-                  _hover={{ bg: "brand.subtle", color: "brand.700" }}
+                  _hover={{ bg: "brand.subtle", color: "brand.fg" }}
                   aria-label={`Ajustar stock de ${row.original.nombre}`}
                   title="Ajustar stock"
                 >
@@ -777,7 +777,7 @@ export function ProductoPage() {
                 p="1.5"
                 borderRadius="md"
                 color="ink.500"
-                _hover={{ bg: "ink.100", color: "brand.600" }}
+                _hover={{ bg: "ink.100", color: "brand.fg" }}
                 aria-label={`Editar ${row.original.nombre}`}
                 title="Editar"
               >
@@ -860,7 +860,7 @@ export function ProductoPage() {
             pr={texto ? "9" : "3"}
             h="10"
             w="full"
-            bg="white"
+            bg="surface"
             borderWidth="1px"
             borderColor="ink.200"
             borderRadius="md"
@@ -1142,16 +1142,16 @@ export function ProductoPage() {
           estiloFila={(producto) => {
             if (producto.alertaVencimiento === "vencido") {
               return {
-                bg: "red.50",
-                _hover: { bg: "red.100" },
+                bg: "danger.subtle",
+                _hover: { bg: "danger.muted" },
                 boxShadow:
                   "inset 3px 0 0 0 var(--chakra-colors-red-500)",
               };
             }
             if (producto.alertaVencimiento === "por_vencer") {
               return {
-                bg: "orange.50",
-                _hover: { bg: "orange.100" },
+                bg: "warning.subtle",
+                _hover: { bg: "warning.muted" },
                 boxShadow:
                   "inset 3px 0 0 0 var(--chakra-colors-orange-400)",
               };

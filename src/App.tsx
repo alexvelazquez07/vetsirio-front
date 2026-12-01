@@ -1,10 +1,10 @@
 import { ChakraProvider } from "@chakra-ui/react";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
-import { BrowserRouter, Route, Routes } from "react-router-dom";
+import { BrowserRouter, Navigate, Route, Routes } from "react-router-dom";
 
 import { AppShell } from "@/components/layout/AppShell";
 import { Toaster } from "@/components/ui/toaster";
-import { ProveedorAuth } from "@/features/auth/auth.store";
+import { ProveedorAuth, useAuth } from "@/features/auth/auth.store";
 import { CambiarPasswordPage } from "@/features/auth/CambiarPasswordPage";
 import { LoginPage } from "@/features/auth/LoginPage";
 import { RecuperarPasswordPage } from "@/features/auth/RecuperarPasswordPage";
@@ -39,6 +39,7 @@ import {
   RutaPrivada,
   SoloVisitantes,
 } from "@/routes/AppRoutes";
+import { rutaInicio } from "@/routes/inicioPorRol";
 import { system } from "@/theme/system";
 
 const queryClient = new QueryClient({
@@ -68,6 +69,22 @@ const queryClient = new QueryClient({
  * final, o `undefined` cuando la app vive en la raíz.
  */
 const BASENAME = import.meta.env.BASE_URL.replace(/\/+$/, "") || undefined;
+
+/**
+ * "Inicio" no es el mismo lugar para todos.
+ *
+ * El rol define la pantalla de aterrizaje (ver `routes/inicioPorRol.ts`); quien
+ * no tiene un destino propio ve el panel general. Así el ítem "Inicio" del
+ * menú también respeta el flujo natural de cada puesto, no sólo el login.
+ */
+function InicioPorRol() {
+  const { usuario, puede } = useAuth();
+  const destino = rutaInicio(usuario?.rol.nombre, puede);
+
+  if (destino === "/") return <DashboardPage />;
+
+  return <Navigate to={destino} replace />;
+}
 
 export default function App() {
   return (
@@ -115,7 +132,7 @@ export default function App() {
                 />
 
                 <Route element={<AppShell />}>
-                  <Route index element={<DashboardPage />} />
+                  <Route index element={<InicioPorRol />} />
 
                   {/* Cada mÃ³dulo con su permiso. La pantalla va conectada
                       a un permiso real aunque todavÃ­a no tenga lÃ³gica: asÃ­

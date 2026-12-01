@@ -9,6 +9,7 @@ import {
 } from "react-router-dom";
 
 import { useAuth } from "@/features/auth/auth.store";
+import { rutaInicio } from "@/routes/inicioPorRol";
 
 /**
  * Barreras de navegación.
@@ -70,12 +71,12 @@ export function RutaPrivada() {
  * mostrar el login a alguien que acaba de entrar obliga a un clic extra.
  */
 export function SoloVisitantes() {
-  const { autenticado, cargando } = useAuth();
+  const { autenticado, cargando, usuario, puede } = useAuth();
 
   if (cargando) return null;
 
   if (autenticado) {
-    return <Navigate to="/" replace />;
+    return <Navigate to={rutaInicio(usuario?.rol.nombre, puede)} replace />;
   }
 
   return <Outlet />;

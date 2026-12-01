@@ -103,8 +103,8 @@ export function Sidebar({ colapsada, onNavegar, mostrarMarca = true }: SidebarPr
     <Flex
       direction="column"
       h="100%"
-      bg="ink.950"
-      color="ink.100"
+      bg="noche.950"
+      color="noche.100"
       borderRightWidth="1px"
       borderColor="whiteAlpha.100"
       overflow="hidden"
@@ -194,7 +194,7 @@ function MarcaVetSirio({ colapsada = false }: { colapsada?: boolean }) {
           <Text fontWeight="bold" fontSize="md" lineHeight="1.2" truncate color="white">
             VetSirio
           </Text>
-          <Text fontSize="xs" color="ink.400" truncate>
+          <Text fontSize="xs" color="noche.400" truncate>
             Tu sistema de gestión
           </Text>
         </Box>
@@ -394,7 +394,7 @@ function GrupoEnRiel({
         borderRadius="lg"
         cursor="pointer"
         bg={contieneActivo ? "brand.500" : abierto ? "whiteAlpha.100" : "transparent"}
-        color={contieneActivo ? "white" : abierto ? "white" : "ink.400"}
+        color={contieneActivo ? "white" : abierto ? "white" : "noche.400"}
         boxShadow={
           contieneActivo
             ? "0 4px 12px color-mix(in srgb, var(--chakra-colors-brand-500) 35%, transparent)"
@@ -426,8 +426,8 @@ function GrupoEnRiel({
             id={idPanel}
             role="group"
             aria-label={grupo.etiqueta}
-            bg="ink.900"
-            color="ink.100"
+            bg="noche.900"
+            color="noche.100"
             borderWidth="1px"
             borderColor="whiteAlpha.200"
             borderRadius="xl"
@@ -452,7 +452,7 @@ function GrupoEnRiel({
                 fontWeight="bold"
                 letterSpacing="0.08em"
                 textTransform="uppercase"
-                color="ink.400"
+                color="noche.400"
                 truncate>
                 {grupo.etiqueta}
               </Text>
@@ -475,7 +475,7 @@ function GrupoEnRiel({
                     borderRadius="md"
                     fontSize="sm"
                     fontWeight={estaActivo ? "semibold" : "medium"}
-                    color={estaActivo ? "white" : "ink.200"}
+                    color={estaActivo ? "white" : "noche.200"}
                     bg={estaActivo ? "whiteAlpha.200" : "transparent"}
                     transition="background 0.15s ease, color 0.15s ease"
                     _hover={{ bg: "whiteAlpha.100", color: "white" }}
@@ -541,7 +541,7 @@ function GrupoNavegacion({
         gap="2.5"
         borderRadius="lg"
         cursor="pointer"
-        color={resaltado ? "white" : "ink.300"}
+        color={resaltado ? "white" : "noche.300"}
         fontSize="sm"
         fontWeight="semibold"
         bg={abierto ? "whiteAlpha.50" : "transparent"}
@@ -564,7 +564,7 @@ function GrupoNavegacion({
               ? "color-mix(in srgb, var(--chakra-colors-brand-500) 28%, transparent)"
               : "whiteAlpha.100"
           }
-          color={resaltado ? "brand.300" : "ink.400"}
+          color={resaltado ? "brand.300" : "noche.400"}
           transition={`background 0.2s ${EASE}, color 0.2s ${EASE}`}
           _groupHover={{ color: "brand.300" }}
           _motionReduce={{ transition: "none" }}
@@ -583,7 +583,7 @@ function GrupoNavegacion({
         )}
 
         <Accordion.ItemIndicator
-          color="ink.500"
+          color="noche.500"
           display="flex"
           transition={`transform 0.25s ${EASE}`}
           _motionReduce={{ transition: "none" }}
@@ -622,7 +622,7 @@ function GrupoNavegacion({
                 borderRadius="lg"
                 fontSize="sm"
                 fontWeight={estaActivo ? "semibold" : "medium"}
-                color={estaActivo ? "white" : "ink.300"}
+                color={estaActivo ? "white" : "noche.300"}
                 bg={
                   estaActivo
                     ? "linear-gradient(90deg, color-mix(in srgb, var(--chakra-colors-brand-500) 30%, transparent), transparent)"
@@ -734,7 +734,7 @@ export function SidebarMovil({
         atributo apunta a algo que no existe y un lector de pantalla no puede
         anunciar qué es lo que ese botón abre.
       */}
-      <DrawerContent id="menu-lateral" bg="ink.950" maxW="17rem">
+      <DrawerContent id="menu-lateral" bg="noche.950" maxW="17rem">
         <DrawerBody p="0">
           <Flex direction="column" h="100dvh">
             <Flex
@@ -757,7 +757,7 @@ export function SidebarMovil({
                 p="2"
                 flexShrink={0}
                 borderRadius="md"
-                color="ink.300"
+                color="noche.300"
                 cursor="pointer"
                 transition="background 0.15s ease, color 0.15s ease"
                 _hover={{ bg: "whiteAlpha.100", color: "white" }}

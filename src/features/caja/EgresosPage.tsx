@@ -130,7 +130,7 @@ function TarjetaDetalle({
       borderColor="ink.200"
       borderRadius="lg"
       p="4"
-      bg="white"
+      bg="surface"
     >
       <Flex align="center" gap="2" mb="3">
         <Flex
@@ -139,8 +139,8 @@ function TarjetaDetalle({
           w="7"
           h="7"
           borderRadius="md"
-          bg="brand.50"
-          color="brand.600"
+          bg="brand.subtle"
+          color="brand.fg"
         >
           <Icono size={14} />
         </Flex>

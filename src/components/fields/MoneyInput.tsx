@@ -209,7 +209,7 @@ export function MoneyInput({
           h="10"
           fontVariantNumeric="tabular-nums"
           fontWeight="medium"
-          bg={disabled ? "ink.50" : "white"}
+          bg={disabled ? "ink.50" : "surface"}
           borderColor={errorText ? "danger.500" : "ink.200"}
           _hover={disabled ? undefined : { borderColor: errorText ? "danger.600" : "ink.300" }}
           _focusVisible={{
@@ -236,7 +236,7 @@ export function MoneyInput({
       {mostrarTotal && total !== null && total !== 0 && (
         <Text
           fontSize="xs"
-          color="brand.700"
+          color="brand.fg"
           mt="1.5"
           fontWeight="semibold"
           fontVariantNumeric="tabular-nums"

@@ -225,7 +225,7 @@ function AccionesPaciente({
           size="xs"
           variant="ghost"
           color="ink.500"
-          _hover={{ bg: "ink.100", color: "brand.600" }}
+          _hover={{ bg: "ink.100", color: "brand.fg" }}
           onClick={detener(onHistorial)}
           aria-label={`Ver historial clínico de ${paciente.nombre}`}
           title="Historial clínico"
@@ -239,7 +239,7 @@ function AccionesPaciente({
           size="xs"
           variant="ghost"
           color="ink.500"
-          _hover={{ bg: "ink.100", color: "brand.600" }}
+          _hover={{ bg: "ink.100", color: "brand.fg" }}
           onClick={detener(onEditar)}
           aria-label={`Editar ${paciente.nombre}`}
           title="Editar"
@@ -277,7 +277,7 @@ function SinPacientes({ hayBusqueda, onBorrar }: { hayBusqueda: boolean; onBorra
   return (
     <EmptyState.Root py="14">
       <EmptyState.Content>
-        <EmptyState.Indicator color="brand.600">
+        <EmptyState.Indicator color="brand.fg">
           <PawPrint />
         </EmptyState.Indicator>
         <VStack textAlign="center" gap="1">
@@ -596,7 +596,7 @@ export function PacientesPage() {
           aria-label="Buscar pacientes"
           ps="9"
           pe={texto ? "9" : "3"}
-          bg="white"
+          bg="surface"
         />
         {texto && (
           <IconButton
@@ -856,8 +856,8 @@ export function PacientesPage() {
                 h="11"
                 borderRadius="full"
                 flexShrink={0}
-                bg={pacienteCambioEstado?.activo ? "red.50" : "green.50"}
-                color={pacienteCambioEstado?.activo ? "red.600" : "green.600"}
+                bg={pacienteCambioEstado?.activo ? "danger.subtle" : "success.subtle"}
+                color={pacienteCambioEstado?.activo ? "danger.fg" : "success.fg"}
               >
                 {pacienteCambioEstado?.activo ? (
                   <AlertTriangle size={22} />

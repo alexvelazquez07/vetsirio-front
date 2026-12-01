@@ -120,10 +120,10 @@ function estadoProximaDosis(vacunacion: Vacunacion): EstadoDosis | null {
 
 /** Colores de la tarjeta de próxima dosis según su estado. */
 const ESTILO_TARJETA_DOSIS: Record<ColorEstado, { bg: string; borde: string; texto: string }> = {
-  error: { bg: "red.50", borde: "red.200", texto: "red.800" },
-  warning: { bg: "orange.50", borde: "orange.200", texto: "orange.800" },
-  info: { bg: "blue.50", borde: "blue.200", texto: "blue.800" },
-  gray: { bg: "white", borde: "ink.200", texto: "ink.800" },
+  error: { bg: "danger.subtle", borde: "danger.emphasized", texto: "danger.fg" },
+  warning: { bg: "warning.subtle", borde: "warning.emphasized", texto: "warning.fg" },
+  info: { bg: "info.subtle", borde: "info.emphasized", texto: "info.fg" },
+  gray: { bg: "surface", borde: "ink.200", texto: "ink.800" },
 };
 
 /* ─────────────────────────────── Componentes de apoyo ─────────────────────────────── */
@@ -139,7 +139,7 @@ function AvatarPaciente({ nombre, size = "md" }: { nombre: string; size?: "sm" |
 function Tarjeta({ children, ...props }: { children: React.ReactNode } & React.ComponentProps<typeof Box>) {
   return (
     <Box
-      bg="white"
+      bg="surface"
       borderWidth="1px"
       borderColor="ink.200"
       borderRadius="xl"
@@ -154,7 +154,7 @@ function Tarjeta({ children, ...props }: { children: React.ReactNode } & React.C
 function TituloTarjeta({ icono: Icono, children }: { icono: typeof Syringe; children: React.ReactNode }) {
   return (
     <Flex align="center" gap="2.5" mb="4">
-      <Flex align="center" justify="center" w="8" h="8" borderRadius="lg" bg="brand.50" color="brand.600" flexShrink={0}>
+      <Flex align="center" justify="center" w="8" h="8" borderRadius="lg" bg="brand.subtle" color="brand.fg" flexShrink={0}>
         <Icono size={16} />
       </Flex>
       <Text fontSize="sm" fontWeight="semibold" color="ink.900">
@@ -245,7 +245,7 @@ function columnasVacunaciones(onVer: (vacunacion: Vacunacion) => void): ColumnDe
             </Text>
           </Box>
           {row.original.certificadoUrl && (
-            <Box color="brand.600" flexShrink={0} title="Tiene certificado adjunto" aria-label="Tiene certificado adjunto">
+            <Box color="brand.fg" flexShrink={0} title="Tiene certificado adjunto" aria-label="Tiene certificado adjunto">
               <FileCheck2 size={16} />
             </Box>
           )}
@@ -377,19 +377,19 @@ export function VacunacionesPage() {
           wrap="wrap"
           mb="4"
           p="3"
-          bg="brand.50"
+          bg="brand.subtle"
           borderWidth="1px"
-          borderColor="brand.200"
+          borderColor="brand.emphasized"
           borderRadius="lg"
         >
           {nombrePacienteFiltrado && <AvatarPaciente nombre={nombrePacienteFiltrado} size="sm" />}
           <Box flex="1" minW="12rem">
-            <Text fontSize="sm" fontWeight="semibold" color="brand.900">
+            <Text fontSize="sm" fontWeight="semibold" color="brand.fg">
               {nombrePacienteFiltrado
                 ? `Historial de ${nombrePacienteFiltrado}`
                 : "Historial de un paciente"}
             </Text>
-            <Text fontSize="xs" color="brand.800">
+            <Text fontSize="xs" color="brand.fg">
               Estás viendo sólo las vacunaciones de este paciente.
             </Text>
           </Box>
@@ -481,7 +481,7 @@ export function VacunacionesPage() {
         ) : (
           <EmptyState.Root py="12">
             <EmptyState.Content>
-              <EmptyState.Indicator color="brand.600">
+              <EmptyState.Indicator color="brand.fg">
                 <Syringe />
               </EmptyState.Indicator>
               <VStack textAlign="center" gap="1">
@@ -537,7 +537,7 @@ export function VacunacionesPage() {
             px={{ base: "4", md: "6" }}
             py="5"
             pr="16"
-            bg="white"
+            bg="surface"
             borderBottomWidth="1px"
             borderColor="ink.200"
             flexShrink="0"
@@ -631,7 +631,7 @@ export function VacunacionesPage() {
                       w="11"
                       h="11"
                       borderRadius="xl"
-                      bg="whiteAlpha.800"
+                      bg="surface"
                       flexShrink={0}
                     >
                       <CalendarClock size={22} />
@@ -700,7 +700,7 @@ export function VacunacionesPage() {
                       </Box>
                     ) : (
                       <Flex align="center" gap="3" p="3" borderWidth="1px" borderColor="ink.200" borderRadius="lg" wrap="wrap">
-                        <Flex align="center" justify="center" w="10" h="10" borderRadius="md" bg="brand.50" color="brand.600" flexShrink={0}>
+                        <Flex align="center" justify="center" w="10" h="10" borderRadius="md" bg="brand.subtle" color="brand.fg" flexShrink={0}>
                           <FileText size={20} />
                         </Flex>
                         <Box flex="1" minW="10rem">
@@ -732,7 +732,7 @@ export function VacunacionesPage() {
               borderTopWidth="1px"
               borderColor="ink.200"
               gap="2"
-              bg="white"
+              bg="surface"
               justifyContent="flex-end"
             >
               <Button variant="ghost" onClick={() => setVacunacionSeleccionadaId(null)}>

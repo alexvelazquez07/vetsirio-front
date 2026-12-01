@@ -82,7 +82,7 @@ export function CapaSalida() {
       <Box
         position="absolute"
         inset="0"
-        bg="ink.900"
+        bg="noche.900"
         style={
           sinMovimiento
             ? undefined

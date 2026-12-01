@@ -58,6 +58,7 @@ import type {
 import { GroomingForm } from "./GroomingForm";
 import {
   AvatarPaciente,
+  CampoFoto,
   ComparadorFotos,
   EstadoBadge,
   EstilosGrooming,
@@ -71,11 +72,13 @@ import {
   GROOMING_POR_PAGINA,
   colorEstadoGrooming,
   etiquetaEstadoGrooming,
+  useActualizarGroomingSesion,
   useCambiarEstadoGrooming,
   useGroomingDetalle,
   useGroomingResumen,
   useGroomingSesiones,
   usePeluquerosGrooming,
+  type GroomingFormData,
 } from "./grooming.service";
 
 /* ─────────────────────────────────── Utilidades ─────────────────────────────────── */
@@ -217,7 +220,8 @@ const ACCIONES_SIGUIENTE: Record<
     largo: "Finalizar sesión",
     icono: Check,
     paleta: "green",
-    pista: "Se está trabajando. Finalizá la sesión cuando termine el servicio.",
+    pista:
+      "Se está trabajando. Al finalizar podés cargar la foto de cómo quedó.",
   },
 };
 
@@ -339,7 +343,7 @@ function TarjetaResumen({
     display: "flex",
     alignItems: "center",
     gap: "3.5",
-    bg: "white",
+    bg: "surface",
     borderWidth: "1px",
     borderColor: activa ? `${color}.400` : "ink.200",
     borderRadius: "xl",
@@ -399,8 +403,8 @@ function ChipEstado({
       borderWidth="1px"
       fontSize="sm"
       fontWeight="medium"
-      borderColor={activo ? "ink.900" : "ink.200"}
-      bg={activo ? "ink.900" : "white"}
+      borderColor={activo ? "noche.900" : "ink.200"}
+      bg={activo ? "noche.900" : "surface"}
       color={activo ? "white" : "ink.700"}
       transition="all 160ms ease"
       _hover={activo ? undefined : { borderColor: "ink.400", bg: "ink.50" }}
@@ -433,7 +437,7 @@ function Tarjeta({
   return (
     <Box
       className="vs-gr-anim"
-      bg="white"
+      bg="surface"
       borderWidth="1px"
       borderColor="ink.200"
       borderRadius="xl"
@@ -461,8 +465,8 @@ function TituloTarjeta({
         w="8"
         h="8"
         borderRadius="lg"
-        bg="brand.50"
-        color="brand.600"
+        bg="brand.subtle"
+        color="brand.fg"
         flexShrink={0}
       >
         <Icono size={16} />
@@ -726,7 +730,7 @@ function SeccionFotos({
                 borderRadius="md"
                 fontSize="xs"
                 fontWeight="medium"
-                bg={activo ? "white" : "transparent"}
+                bg={activo ? "surface" : "transparent"}
                 color={activo ? "ink.900" : "ink.600"}
                 boxShadow={activo ? "sm" : undefined}
                 transition="all 150ms ease"
@@ -784,6 +788,252 @@ function SeccionFotos({
 
 /* ─────────────────────────────────────── Página ─────────────────────────────────────── */
 
+/** Datos completos de la sesión, con la foto del después ya resuelta. */
+function datosDesdeSesion(
+  sesion: GroomingSesion,
+  fotoDespues: string,
+): GroomingFormData {
+  const inicio = new Date(sesion.fechaInicio).getTime();
+  return {
+    pacienteId: sesion.paciente.id,
+    peluqueroId: sesion.peluqueroId ?? null,
+    fechaInicio: sesion.fechaInicio,
+    fechaFin:
+      sesion.fechaFin ??
+      new Date(
+        (Number.isNaN(inicio) ? Date.now() : inicio) + 60 * 60 * 1000,
+      ).toISOString(),
+    tipoServicio: sesion.tipoServicio ?? null,
+    estado: sesion.estado,
+    precio: Number(sesion.precio),
+    observaciones: sesion.observaciones ?? null,
+    fotoAntesUrl: sesion.fotoAntesUrl ?? null,
+    fotoDespuesUrl: fotoDespues || null,
+  };
+}
+
+/**
+ * Paso previo a finalizar: permite cargar la foto de cómo quedó el animal.
+ *
+ * La foto es opcional. Si se cargó o cambió una, primero se guarda en la sesión
+ * y después se pasa a Finalizada, que es la transición que ya sincroniza la
+ * agenda y los ingresos.
+ */
+function DialogoFinalizar({
+  sesion,
+  onCerrar,
+}: {
+  sesion: GroomingSesion;
+  onCerrar: () => void;
+}) {
+  const detalle = useGroomingDetalle(sesion.id);
+  const actualizar = useActualizarGroomingSesion();
+  const cambiarEstado = useCambiarEstadoGrooming();
+
+  // `null` significa "sin tocar": se muestra la foto que ya tenga la sesión.
+  const [foto, setFoto] = useState<string | null>(null);
+  const [error, setError] = useState("");
+  const [guardando, setGuardando] = useState(false);
+
+  const completa = detalle.data ?? null;
+  const base = completa ?? sesion;
+  const fotoActual = foto ?? base.fotoDespuesUrl ?? "";
+
+  async function finalizar() {
+    if (!completa) return;
+    setError("");
+    setGuardando(true);
+
+    try {
+      const original = completa.fotoDespuesUrl ?? "";
+      if (fotoActual !== original) {
+        await actualizar.mutateAsync({
+          id: completa.id,
+          datos: datosDesdeSesion(completa, fotoActual),
+        });
+      }
+      await cambiarEstado.mutateAsync({ id: completa.id, estado: "finalizada" });
+
+      toaster.success({
+        title: "Sesión finalizada",
+        description: `${completa.paciente.nombre} · ${
+          fotoActual ? "con foto del después" : "sin foto del después"
+        }.`,
+      });
+      onCerrar();
+    } catch (fallo) {
+      setError(mensajeDeError(fallo));
+    } finally {
+      setGuardando(false);
+    }
+  }
+
+  return (
+    <DialogRoot
+      open
+      onOpenChange={({ open }) => {
+        if (!open && !guardando) onCerrar();
+      }}
+      size="cover"
+    >
+      <DialogContent
+        maxW="42rem"
+        maxH="calc(100dvh - 2rem)"
+        p="0"
+        overflow="hidden"
+        display="flex"
+        flexDirection="column"
+      >
+        <DialogHeader
+          px={{ base: "4", md: "6" }}
+          pt="5"
+          pb="4"
+          pr="16"
+          bg="surface"
+          borderBottomWidth="1px"
+          borderColor="ink.200"
+          flexShrink="0"
+        >
+          <Flex align="center" gap="3.5">
+            <Flex
+              align="center"
+              justify="center"
+              w="11"
+              h="11"
+              flexShrink={0}
+              borderRadius="xl"
+              bg="green.500"
+              color="white"
+            >
+              <CheckCircle2 size={22} />
+            </Flex>
+            <Box minW="0">
+              <DialogTitle fontSize="lg" fontWeight="bold" color="ink.900">
+                Finalizar sesión
+              </DialogTitle>
+              <Text color="ink.600" fontSize="sm" mt="0.5" truncate>
+                {sesion.paciente.nombre}
+                {sesion.tipoServicio ? ` · ${sesion.tipoServicio}` : ""}
+              </Text>
+            </Box>
+          </Flex>
+        </DialogHeader>
+
+        <IconButton
+          type="button"
+          variant="ghost"
+          size="sm"
+          position="absolute"
+          top="4"
+          right="4"
+          zIndex="1"
+          borderRadius="full"
+          onClick={onCerrar}
+          disabled={guardando}
+          aria-label="Cerrar"
+        >
+          <X size={18} />
+        </IconButton>
+
+        <DialogBody
+          px={{ base: "4", md: "6" }}
+          py="5"
+          flex="1"
+          minH="0"
+          overflowY="auto"
+          bg="ink.50"
+        >
+          <Stack gap="4">
+            {error && (
+              <Alert status="error" rounded="md">
+                {error}
+              </Alert>
+            )}
+
+            <Text fontSize="sm" color="ink.700">
+              Cargá cómo quedó{" "}
+              <Text as="span" fontWeight="semibold">
+                {sesion.paciente.nombre}
+              </Text>{" "}
+              para dejar el registro del trabajo. La foto es opcional: podés
+              finalizar sin ella.
+            </Text>
+
+            {detalle.isPending ? (
+              <Grid
+                templateColumns={{ base: "1fr", sm: "repeat(2, minmax(0, 1fr))" }}
+                gap="4"
+                role="status"
+                aria-label="Cargando datos de la sesión"
+              >
+                <Skeleton h="48" borderRadius="lg" />
+                <Skeleton h="48" borderRadius="lg" />
+              </Grid>
+            ) : detalle.isError ? (
+              <Alert status="error" rounded="md">
+                {mensajeDeError(detalle.error)}
+              </Alert>
+            ) : (
+              <Grid
+                templateColumns={{ base: "1fr", sm: "repeat(2, minmax(0, 1fr))" }}
+                gap="4"
+                alignItems="start"
+              >
+                <Stack gap="2">
+                  <Flex align="center" minH="6">
+                    <Text fontSize="sm" fontWeight="medium" color="ink.800">
+                      Antes
+                    </Text>
+                  </Flex>
+                  <MarcoImagen
+                    url={base.fotoAntesUrl}
+                    alt="Foto de antes de la sesión"
+                    etiqueta="Antes"
+                    textoVacio="No se cargó foto del antes"
+                  />
+                </Stack>
+
+                <CampoFoto
+                  id="grooming-finalizar-foto-despues"
+                  etiqueta="Después"
+                  ayuda="JPG, PNG, WEBP, GIF, AVIF o BMP · hasta 5 MB"
+                  url={fotoActual}
+                  onCambiar={(url) => setFoto(url ?? "")}
+                />
+              </Grid>
+            )}
+          </Stack>
+        </DialogBody>
+
+        <DialogFooter
+          px={{ base: "4", md: "6" }}
+          py="4"
+          borderTopWidth="1px"
+          borderColor="ink.200"
+          gap="2"
+          bg="surface"
+          justifyContent="flex-end"
+          flexWrap="wrap"
+        >
+          <Button variant="ghost" onClick={onCerrar} disabled={guardando}>
+            Volver
+          </Button>
+          <Button
+            colorPalette="green"
+            loading={guardando}
+            loadingText="Finalizando…"
+            disabled={!completa}
+            onClick={() => void finalizar()}
+          >
+            <Check size={16} />
+            {fotoActual ? "Finalizar con foto" : "Finalizar sin foto"}
+          </Button>
+        </DialogFooter>
+      </DialogContent>
+    </DialogRoot>
+  );
+}
+
 export function GroomingPage() {
   const { puede } = useAuth();
   const [pagina, setPagina] = useState(1);
@@ -800,6 +1050,8 @@ export function GroomingPage() {
   const [confirmarCancelacion, setConfirmarCancelacion] =
     useState<GroomingSesion | null>(null);
   const [cambiandoId, setCambiandoId] = useState<number | null>(null);
+  const [sesionFinalizando, setSesionFinalizando] =
+    useState<GroomingSesion | null>(null);
 
   const { texto, setTexto, busqueda } = useBusquedaDiferida("");
   const rango = useMemo(() => rangoPeriodo(periodo), [periodo]);
@@ -851,11 +1103,20 @@ export function GroomingPage() {
     }
   }
 
+  /** Finalizar abre un paso para cargar la foto del después; el resto avanza directo. */
+  function solicitarAvance(sesion: GroomingSesion, nuevo: EstadoGrooming) {
+    if (nuevo === "finalizada") {
+      setSesionFinalizando(sesion);
+      return;
+    }
+    void cambiarEstadoSesion(sesion, nuevo);
+  }
+
   const columnas = useMemo(
     () =>
       columnasGrooming({
         onVer: (registro) => setSesionSeleccionadaId(registro.id),
-        onAvanzar: (registro, nuevo) => void cambiarEstadoSesion(registro, nuevo),
+        onAvanzar: solicitarAvance,
         puedeEditar,
         cambiandoId,
       }),
@@ -1143,7 +1404,7 @@ export function GroomingPage() {
         ) : (
           <EmptyState.Root py="12">
             <EmptyState.Content>
-              <EmptyState.Indicator color="brand.600">
+              <EmptyState.Indicator color="brand.fg">
                 <Scissors />
               </EmptyState.Indicator>
               <VStack textAlign="center" gap="1">
@@ -1213,7 +1474,7 @@ export function GroomingPage() {
             px={{ base: "4", md: "6" }}
             py="5"
             pr="16"
-            bg="white"
+            bg="surface"
             borderBottomWidth="1px"
             borderColor="ink.200"
             flexShrink="0"
@@ -1387,8 +1648,8 @@ export function GroomingPage() {
                       gap="3"
                       p="3"
                       borderWidth="1px"
-                      borderColor="purple.200"
-                      bg="purple.50"
+                      borderColor="purple.emphasized"
+                      bg="purple.subtle"
                       borderRadius="lg"
                       wrap="wrap"
                     >
@@ -1399,8 +1660,8 @@ export function GroomingPage() {
                         h="9"
                         flexShrink={0}
                         borderRadius="lg"
-                        bg="purple.100"
-                        color="purple.700"
+                        bg="purple.muted"
+                        color="purple.fg"
                       >
                         <CalendarDays size={17} />
                       </Flex>
@@ -1434,7 +1695,7 @@ export function GroomingPage() {
               borderTopWidth="1px"
               borderColor="ink.200"
               gap="2"
-              bg="white"
+              bg="surface"
               justifyContent="flex-end"
               flexWrap="wrap"
             >
@@ -1463,9 +1724,7 @@ export function GroomingPage() {
                     <Button
                       colorPalette={accionFicha.paleta}
                       loading={cambiandoId === datosFicha.id}
-                      onClick={() =>
-                        void cambiarEstadoSesion(datosFicha, siguienteFicha)
-                      }
+                      onClick={() => solicitarAvance(datosFicha, siguienteFicha)}
                     >
                       <IconoAccionFicha size={16} /> {accionFicha.largo}
                     </Button>
@@ -1476,6 +1735,15 @@ export function GroomingPage() {
           )}
         </DialogContent>
       </DialogRoot>
+
+      {/* ── Finalizar con foto del después ───────────────────────────────── */}
+      {sesionFinalizando && (
+        <DialogoFinalizar
+          key={sesionFinalizando.id}
+          sesion={sesionFinalizando}
+          onCerrar={() => setSesionFinalizando(null)}
+        />
+      )}
 
       {/* ── Confirmación de cancelación ──────────────────────────────────── */}
       <DialogRoot

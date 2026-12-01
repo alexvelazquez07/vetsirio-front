@@ -217,7 +217,7 @@ export function CiudadInput({
             minW="0"
             boxSizing="border-box"
             zIndex="popover"
-            bg="white"
+            bg="surface"
             borderWidth="1px"
             borderColor="ink.200"
             borderRadius="md"

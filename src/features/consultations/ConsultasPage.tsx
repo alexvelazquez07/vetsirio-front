@@ -313,8 +313,8 @@ export function ConsultasPage() {
               align="center"
               justify="center"
               borderRadius="full"
-              bg="brand.50"
-              color="brand.700"
+              bg="brand.subtle"
+              color="brand.fg"
             >
               <Stethoscope size={24} />
             </Flex>
@@ -581,7 +581,7 @@ function DetalleConsulta({
 
 function TituloDetalle({ icono, titulo }: { icono: React.ReactNode; titulo: string }) {
   return (
-    <Flex align="center" gap="2" color="brand.700">
+    <Flex align="center" gap="2" color="brand.fg">
       {icono}
       <Text fontWeight="semibold" color="ink.900">{titulo}</Text>
     </Flex>
@@ -611,7 +611,7 @@ function Dato({
 
 function AlertError({ mensaje }: { mensaje: string }) {
   return (
-    <Box p="4" bg="red.50" color="red.800" borderRadius="md" role="alert">
+    <Box p="4" bg="danger.subtle" color="danger.fg" borderRadius="md" role="alert">
       {mensaje}
     </Box>
   );

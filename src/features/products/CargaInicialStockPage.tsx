@@ -88,7 +88,7 @@ function BuscadorProducto({
           onBlur={() => window.setTimeout(() => setAbierto(false), 150)}
           pl="9"
           placeholder="Buscá un producto por nombre o código…"
-          bg="white"
+          bg="surface"
           aria-label="Agregar producto a la carga inicial"
         />
       </Box>
@@ -100,7 +100,7 @@ function BuscadorProducto({
           top="calc(100% + 4px)"
           left="0"
           right="0"
-          bg="white"
+          bg="surface"
           borderWidth="1px"
           borderColor="ink.200"
           borderRadius="lg"
@@ -124,7 +124,7 @@ function BuscadorProducto({
                 px="3"
                 py="2.5"
                 borderRadius="md"
-                _hover={{ bg: "brand.50" }}
+                _hover={{ bg: "brand.subtle" }}
                 onMouseDown={(evento) => evento.preventDefault()}
                 onClick={() => {
                   onSeleccionar(producto);
@@ -383,8 +383,8 @@ export function CargaInicialStockPage() {
                 w="12"
                 h="12"
                 borderRadius="full"
-                bg="white"
-                color="brand.600"
+                bg="surface"
+                color="brand.fg"
               >
                 <ArchiveRestore size={22} />
               </Flex>
@@ -456,12 +456,12 @@ export function CargaInicialStockPage() {
                                     })
                                   }
                                   placeholder="Lote"
-                                  bg="white"
+                                  bg="surface"
                                   fontFamily="mono"
                                   aria-label={`Lote de ${linea.producto.nombre}`}
                                 />
                                 {error.codigoLote && (
-                                  <Text fontSize="xs" color="red.600" mt="1">
+                                  <Text fontSize="xs" color="danger.fg" mt="1">
                                     {error.codigoLote}
                                   </Text>
                                 )}
@@ -485,11 +485,11 @@ export function CargaInicialStockPage() {
                                       fechaVencimiento: evento.target.value,
                                     })
                                   }
-                                  bg="white"
+                                  bg="surface"
                                   aria-label={`Vencimiento de ${linea.producto.nombre}`}
                                 />
                                 {error.fechaVencimiento && (
-                                  <Text fontSize="xs" color="red.600" mt="1">
+                                  <Text fontSize="xs" color="danger.fg" mt="1">
                                     {error.fechaVencimiento}
                                   </Text>
                                 )}
@@ -514,14 +514,14 @@ export function CargaInicialStockPage() {
                                   cantidad: evento.target.value,
                                 })
                               }
-                              bg="white"
+                              bg="surface"
                               textAlign="right"
                               aria-label={`Cantidad de ${linea.producto.nombre}`}
                             />
                             {error.cantidad && (
                               <Text
                                 fontSize="xs"
-                                color="red.600"
+                                color="danger.fg"
                                 mt="1"
                                 textAlign="right"
                               >

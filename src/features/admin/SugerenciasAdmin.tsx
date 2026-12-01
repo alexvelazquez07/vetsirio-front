@@ -415,16 +415,16 @@ export function SugerenciasAdmin({
             {seleccionada.respuesta && (
               <Box
                 borderWidth="1px"
-                borderColor="brand.200"
+                borderColor="brand.emphasized"
                 borderLeftWidth="3px"
                 borderLeftColor="brand.500"
                 borderRadius="md"
                 p="4"
-                bg="brand.50"
+                bg="brand.subtle"
               >
                 <Text
                   fontSize="xs"
-                  color="brand.700"
+                  color="brand.fg"
                   fontWeight="semibold"
                   mb="1"
                 >
@@ -514,14 +514,14 @@ export function AlertaSugerencias({
       px="2.5"
       py="1"
       borderRadius="full"
-      bg="orange.50"
-      color="orange.700"
+      bg="warning.subtle"
+      color="warning.fg"
       borderWidth="1px"
-      borderColor="orange.200"
+      borderColor="warning.emphasized"
       fontSize="xs"
       fontWeight="semibold"
       transition="background 0.15s ease, border-color 0.15s ease"
-      _hover={{ bg: "orange.100", borderColor: "orange.300" }}
+      _hover={{ bg: "warning.muted", borderColor: "warning.emphasized" }}
       aria-label={`${nuevas} sugerencia${nuevas === 1 ? "" : "s"} nueva${
         nuevas === 1 ? "" : "s"
       }`}

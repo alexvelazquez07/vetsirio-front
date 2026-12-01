@@ -50,7 +50,7 @@ export function TarjetaKpi({
 
   return (
     <Box
-      bg="white"
+      bg="surface"
       borderWidth="1px"
       borderColor="ink.200"
       borderRadius="xl"
@@ -87,7 +87,7 @@ export function TarjetaKpi({
               <Flex
                 align="center"
                 gap="0.5"
-                color={esBuena ? "success.600" : esMala ? "red.600" : "ink.500"}
+                color={esBuena ? "success.600" : esMala ? "danger.fg" : "ink.500"}
                 fontSize="xs"
                 fontWeight="semibold"
               >

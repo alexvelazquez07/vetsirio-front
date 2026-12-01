@@ -397,14 +397,14 @@ function DetalleSugerencia({ sugerencia }: { sugerencia: Sugerencia }) {
       {sugerencia.respuesta ? (
         <Box
           borderWidth="1px"
-          borderColor="brand.200"
+          borderColor="brand.emphasized"
           borderLeftWidth="3px"
           borderLeftColor="brand.500"
           borderRadius="md"
           p="4"
-          bg="brand.50"
+          bg="brand.subtle"
         >
-          <Text fontSize="xs" color="brand.700" fontWeight="semibold" mb="1">
+          <Text fontSize="xs" color="brand.fg" fontWeight="semibold" mb="1">
             Respuesta del equipo
           </Text>
           <Text fontSize="sm" color="ink.800" whiteSpace="pre-wrap">
