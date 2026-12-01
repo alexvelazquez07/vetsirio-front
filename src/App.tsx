@@ -31,6 +31,7 @@ import { TratamientosPage } from "@/features/tratamientos/TratamientosPage";
 import { ServiciosPage } from "@/features/servicios/ServiciosPage";
 import { ConsultasPage } from "@/features/consultations/ConsultasPage";
 import { SuscripcionPage } from "@/features/subscription/SuscripcionPage";
+import { SugerenciasPage } from "@/features/sugerencias/SugerenciasPage";
 import { VacunacionesPage } from "@/features/vaccinations/VacunacionesPage";
 import {
   NoEncontrado,
@@ -249,6 +250,10 @@ export default function App() {
                   >
                     <Route path="configuracion" element={<ConfiguracionPage />} />
                   </Route>
+
+                  {/* Feedback del producto: cualquier usuario autenticado
+                      puede escribir una sugerencia y ver las suyas. */}
+                  <Route path="sugerencias" element={<SugerenciasPage />} />
 
                   {/* El plan es una decisión del dueño de la veterinaria:
                       sólo el rol admin (y el SuperAdmin) lo ve. El trial

@@ -1,5 +1,4 @@
 import {
-  Avatar,
   Badge,
   Box,
   Button,
@@ -20,18 +19,21 @@ import {
   Ban,
   Banknote,
   CalendarDays,
+  Camera,
   Check,
   CheckCircle2,
   ChevronRight,
   Clock,
+  Columns2,
   Pencil,
   Play,
   Plus,
   Scissors,
   Search,
+  SlidersHorizontal,
   X,
 } from "lucide-react";
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 
 import { DataTable } from "@/components/data/DataTable";
 import { Paginacion, useBusquedaDiferida } from "@/components/data/Paginacion";
@@ -54,6 +56,16 @@ import type {
   GroomingSesion,
 } from "@/types/dominio";
 import { GroomingForm } from "./GroomingForm";
+import {
+  AvatarPaciente,
+  ComparadorFotos,
+  EstadoBadge,
+  EstilosGrooming,
+  FlujoEstado,
+  MarcoImagen,
+  VisorFoto,
+  animEntrada,
+} from "./GroomingPartes";
 import {
   ESTADOS_GROOMING,
   GROOMING_POR_PAGINA,
@@ -176,41 +188,114 @@ function mensajeEstadoCita(estado: string) {
   return etiquetas[estado] ?? estado;
 }
 
+/** Paso que sigue en el flujo, o `null` si la sesión ya terminó. */
+function siguienteEstado(estado: EstadoGrooming): EstadoGrooming | null {
+  if (estado === "pendiente") return "en_proceso";
+  if (estado === "en_proceso") return "finalizada";
+  return null;
+}
+
+const ACCIONES_SIGUIENTE: Record<
+  string,
+  {
+    corto: string;
+    largo: string;
+    icono: typeof Play;
+    paleta: "blue" | "green";
+    pista: string;
+  }
+> = {
+  en_proceso: {
+    corto: "Iniciar",
+    largo: "Iniciar atención",
+    icono: Play,
+    paleta: "blue",
+    pista: "Esperando atención. Iniciá la sesión cuando empiece el servicio.",
+  },
+  finalizada: {
+    corto: "Finalizar",
+    largo: "Finalizar sesión",
+    icono: Check,
+    paleta: "green",
+    pista: "Se está trabajando. Finalizá la sesión cuando termine el servicio.",
+  },
+};
+
+function pistaDeEstado(estado: EstadoGrooming) {
+  if (estado === "finalizada") return "Servicio completado. Ya cuenta en los ingresos del mes.";
+  if (estado === "cancelada") return "La sesión se canceló y ya no se puede modificar.";
+  return ACCIONES_SIGUIENTE[siguienteEstado(estado) ?? ""]?.pista ?? "";
+}
+
 /* ─────────────────────────────── Componentes de apoyo ─────────────────────────────── */
 
-function AvatarPaciente({ nombre }: { nombre: string }) {
-  return (
-    <Avatar.Root size="sm" colorPalette="brand" flexShrink={0}>
-      <Avatar.Fallback name={nombre} />
-    </Avatar.Root>
-  );
+/** Número que sube suavemente hasta su valor, en vez de cambiar de golpe. */
+function NumeroAnimado({
+  valor,
+  formato,
+}: {
+  valor: number;
+  formato: (numero: number) => string;
+}) {
+  const [mostrado, setMostrado] = useState(0);
+  const previo = useRef(0);
+
+  useEffect(() => {
+    const reducir =
+      typeof window !== "undefined" &&
+      window.matchMedia?.("(prefers-reduced-motion: reduce)").matches;
+    if (reducir) {
+      previo.current = valor;
+      setMostrado(valor);
+      return;
+    }
+
+    const desde = previo.current;
+    const inicio = performance.now();
+    const duracionMs = 650;
+    let cuadro = 0;
+
+    const paso = (ahora: number) => {
+      const avance = Math.min(1, (ahora - inicio) / duracionMs);
+      const suave = 1 - Math.pow(1 - avance, 3);
+      const actual = desde + (valor - desde) * suave;
+      previo.current = actual;
+      setMostrado(actual);
+      if (avance < 1) cuadro = requestAnimationFrame(paso);
+    };
+
+    cuadro = requestAnimationFrame(paso);
+    return () => cancelAnimationFrame(cuadro);
+  }, [valor]);
+
+  return <>{formato(Math.round(mostrado))}</>;
 }
 
 function TarjetaResumen({
   icono: Icono,
   etiqueta,
   valor,
+  formato,
   detalle,
   color = "brand",
   cargando,
+  activa = false,
+  onClick,
+  indice = 0,
 }: {
   icono: typeof Scissors;
   etiqueta: string;
-  valor: string;
+  valor: number;
+  formato: (numero: number) => string;
   detalle: string;
   color?: string;
   cargando?: boolean;
+  activa?: boolean;
+  onClick?: () => void;
+  indice?: number;
 }) {
-  return (
-    <Flex
-      align="center"
-      gap="3.5"
-      bg="white"
-      borderWidth="1px"
-      borderColor="ink.200"
-      borderRadius="xl"
-      p={{ base: "3.5", md: "4" }}
-    >
+  const contenido = (
+    <>
       <Flex
         align="center"
         justify="center"
@@ -218,41 +303,142 @@ function TarjetaResumen({
         h="11"
         flexShrink={0}
         borderRadius="xl"
-        bg={`${color}.50`}
-        color={`${color}.600`}
+        bg={activa ? `${color}.500` : `${color}.50`}
+        color={activa ? "white" : `${color}.600`}
+        transition="background 200ms ease, color 200ms ease"
       >
         <Icono size={20} />
       </Flex>
-      <Box minW="0">
+      <Box minW="0" textAlign="left">
         <Text fontSize="xs" fontWeight="medium" color="ink.500" truncate>
           {etiqueta}
         </Text>
         {cargando ? (
           <Skeleton h="6" w="16" mt="1" borderRadius="sm" />
         ) : (
-          <Text fontSize="xl" fontWeight="bold" color="ink.900" lineHeight="1.2">
-            {valor}
+          <Text
+            fontSize="xl"
+            fontWeight="bold"
+            color="ink.900"
+            lineHeight="1.2"
+            fontVariantNumeric="tabular-nums"
+          >
+            <NumeroAnimado valor={valor} formato={formato} />
           </Text>
         )}
         <Text fontSize="2xs" color="ink.500" mt="0.5" truncate>
-          {detalle}
+          {activa ? "Filtro aplicado · tocá para quitar" : detalle}
         </Text>
       </Box>
-    </Flex>
+    </>
+  );
+
+  const estilos = {
+    className: "vs-gr-anim",
+    style: animEntrada(indice),
+    display: "flex",
+    alignItems: "center",
+    gap: "3.5",
+    bg: "white",
+    borderWidth: "1px",
+    borderColor: activa ? `${color}.400` : "ink.200",
+    borderRadius: "xl",
+    p: { base: "3.5", md: "4" },
+    boxShadow: activa
+      ? `0 0 0 3px color-mix(in srgb, var(--chakra-colors-${color}-500) 18%, transparent)`
+      : undefined,
+    transition: "transform 180ms ease, box-shadow 180ms ease, border-color 180ms ease",
+  } as const;
+
+  if (!onClick) return <Box {...estilos}>{contenido}</Box>;
+
+  return (
+    <chakra.button
+      type="button"
+      onClick={onClick}
+      aria-pressed={activa}
+      w="full"
+      cursor="pointer"
+      _hover={{ transform: "translateY(-2px)", boxShadow: "md" }}
+      _active={{ transform: "translateY(0)" }}
+      _focusVisible={{
+        outline: "2px solid",
+        outlineColor: "brand.500",
+        outlineOffset: "2px",
+      }}
+      {...estilos}
+    >
+      {contenido}
+    </chakra.button>
+  );
+}
+
+/** Píldora de filtro por estado, con el color de ese estado. */
+function ChipEstado({
+  etiqueta,
+  paleta,
+  activo,
+  onClick,
+}: {
+  etiqueta: string;
+  paleta?: string;
+  activo: boolean;
+  onClick: () => void;
+}) {
+  return (
+    <chakra.button
+      type="button"
+      onClick={onClick}
+      aria-pressed={activo}
+      display="inline-flex"
+      alignItems="center"
+      gap="2"
+      px="3.5"
+      py="1.5"
+      borderRadius="full"
+      borderWidth="1px"
+      fontSize="sm"
+      fontWeight="medium"
+      borderColor={activo ? "ink.900" : "ink.200"}
+      bg={activo ? "ink.900" : "white"}
+      color={activo ? "white" : "ink.700"}
+      transition="all 160ms ease"
+      _hover={activo ? undefined : { borderColor: "ink.400", bg: "ink.50" }}
+      _active={{ transform: "scale(0.97)" }}
+      _focusVisible={{
+        outline: "2px solid",
+        outlineColor: "brand.500",
+        outlineOffset: "2px",
+      }}
+    >
+      {paleta && (
+        <Box
+          w="2"
+          h="2"
+          borderRadius="full"
+          bg={`${paleta}.500`}
+          flexShrink={0}
+        />
+      )}
+      {etiqueta}
+    </chakra.button>
   );
 }
 
 function Tarjeta({
   children,
+  indice = 0,
   ...props
-}: { children: React.ReactNode } & React.ComponentProps<typeof Box>) {
+}: { children: React.ReactNode; indice?: number } & React.ComponentProps<typeof Box>) {
   return (
     <Box
+      className="vs-gr-anim"
       bg="white"
       borderWidth="1px"
       borderColor="ink.200"
       borderRadius="xl"
       p={{ base: "4", md: "5" }}
+      style={animEntrada(indice)}
       {...props}
     >
       {children}
@@ -291,13 +477,15 @@ function TituloTarjeta({
 function Dato({
   titulo,
   valor,
+  ancho,
 }: {
   titulo: string;
   valor: string | null | undefined;
+  ancho?: boolean;
 }) {
   if (!valor || !valor.trim()) return null;
   return (
-    <Box minW="0">
+    <Box minW="0" gridColumn={ancho ? "1 / -1" : undefined}>
       <Text fontSize="xs" fontWeight="medium" color="ink.500">
         {titulo}
       </Text>
@@ -308,16 +496,25 @@ function Dato({
   );
 }
 
-function EstadoBadge({ estado }: { estado: EstadoGrooming }) {
+/** Tres barritas que muestran de un vistazo en qué etapa está la sesión. */
+function MiniProgreso({ estado }: { estado: EstadoGrooming }) {
+  const nivel =
+    estado === "pendiente" ? 1 : estado === "en_proceso" ? 2 : estado === "finalizada" ? 3 : 0;
+  const colores = ["orange.400", "blue.400", "green.500"];
+
   return (
-    <Badge
-      colorPalette={colorEstadoGrooming(estado)}
-      variant="subtle"
-      size="sm"
-      whiteSpace="nowrap"
-    >
-      {etiquetaEstadoGrooming(estado)}
-    </Badge>
+    <Flex gap="1" mt="1.5" aria-hidden="true">
+      {colores.map((color, i) => (
+        <Box
+          key={color}
+          h="1"
+          w="5"
+          borderRadius="full"
+          bg={i < nivel ? color : "ink.200"}
+          transition="background 300ms ease"
+        />
+      ))}
+    </Flex>
   );
 }
 
@@ -341,9 +538,17 @@ function CargandoTabla() {
   );
 }
 
-function columnasGrooming(
-  onVer: (sesion: GroomingSesion) => void,
-): ColumnDef<GroomingSesion>[] {
+function columnasGrooming({
+  onVer,
+  onAvanzar,
+  puedeEditar,
+  cambiandoId,
+}: {
+  onVer: (sesion: GroomingSesion) => void;
+  onAvanzar: (sesion: GroomingSesion, nuevo: EstadoGrooming) => void;
+  puedeEditar: boolean;
+  cambiandoId: number | null;
+}): ColumnDef<GroomingSesion>[] {
   return [
     {
       accessorKey: "fechaInicio",
@@ -406,7 +611,12 @@ function columnasGrooming(
     {
       accessorKey: "estado",
       header: "Estado",
-      cell: ({ row }) => <EstadoBadge estado={row.original.estado} />,
+      cell: ({ row }) => (
+        <Box>
+          <EstadoBadge estado={row.original.estado} />
+          <MiniProgreso estado={row.original.estado} />
+        </Box>
+      ),
     },
     {
       accessorKey: "precio",
@@ -419,21 +629,157 @@ function columnasGrooming(
       ),
     },
     {
-      id: "detalle",
+      id: "acciones",
       header: "",
-      cell: ({ row }) => (
-        <Button
-          size="xs"
-          variant="ghost"
-          colorPalette="brand"
-          onClick={() => onVer(row.original)}
-          aria-label={`Ver sesión de ${row.original.paciente.nombre}`}
-        >
-          Ver ficha <ChevronRight size={15} />
-        </Button>
-      ),
+      meta: { align: "right" },
+      enableSorting: false,
+      cell: ({ row }) => {
+        const sesion = row.original;
+        const siguiente = siguienteEstado(sesion.estado);
+        const accion = siguiente ? ACCIONES_SIGUIENTE[siguiente] : null;
+        const IconoAccion = accion?.icono;
+
+        return (
+          <Flex justify="flex-end" align="center" gap="1.5">
+            {puedeEditar && siguiente && accion && IconoAccion && (
+              <Button
+                size="xs"
+                variant="subtle"
+                colorPalette={accion.paleta}
+                loading={cambiandoId === sesion.id}
+                onClick={(evento) => {
+                  evento.stopPropagation();
+                  onAvanzar(sesion, siguiente);
+                }}
+                aria-label={`${accion.largo}: ${sesion.paciente.nombre}`}
+              >
+                <IconoAccion size={14} /> {accion.corto}
+              </Button>
+            )}
+            <Button
+              size="xs"
+              variant="ghost"
+              colorPalette="brand"
+              onClick={(evento) => {
+                evento.stopPropagation();
+                onVer(sesion);
+              }}
+              aria-label={`Ver sesión de ${sesion.paciente.nombre}`}
+            >
+              Ver ficha <ChevronRight size={15} />
+            </Button>
+          </Flex>
+        );
+      },
     },
   ];
+}
+
+/** Fotos de la ficha: lado a lado o comparador con deslizador. */
+function SeccionFotos({
+  antes,
+  despues,
+}: {
+  antes: string | null;
+  despues: string | null;
+}) {
+  const hayAmbas = Boolean(urlDeArchivo(antes) && urlDeArchivo(despues));
+  const [modo, setModo] = useState<"lado" | "comparar">(
+    hayAmbas ? "comparar" : "lado",
+  );
+  const [ampliada, setAmpliada] = useState<{ url: string; titulo: string } | null>(
+    null,
+  );
+
+  return (
+    <>
+      {hayAmbas && (
+        <Flex
+          role="group"
+          aria-label="Modo de visualización"
+          mb="3"
+          p="0.5"
+          gap="0.5"
+          w="fit-content"
+          borderRadius="lg"
+          bg="ink.100"
+        >
+          {(
+            [
+              { valor: "comparar", etiqueta: "Comparar", icono: SlidersHorizontal },
+              { valor: "lado", etiqueta: "Lado a lado", icono: Columns2 },
+            ] as const
+          ).map((opcion) => {
+            const Icono = opcion.icono;
+            const activo = modo === opcion.valor;
+            return (
+              <chakra.button
+                key={opcion.valor}
+                type="button"
+                aria-pressed={activo}
+                onClick={() => setModo(opcion.valor)}
+                display="inline-flex"
+                alignItems="center"
+                gap="1.5"
+                px="3"
+                py="1"
+                borderRadius="md"
+                fontSize="xs"
+                fontWeight="medium"
+                bg={activo ? "white" : "transparent"}
+                color={activo ? "ink.900" : "ink.600"}
+                boxShadow={activo ? "sm" : undefined}
+                transition="all 150ms ease"
+              >
+                <Icono size={13} /> {opcion.etiqueta}
+              </chakra.button>
+            );
+          })}
+        </Flex>
+      )}
+
+      {hayAmbas && modo === "comparar" ? (
+        <Box maxW="34rem" mx="auto">
+          <ComparadorFotos antesUrl={antes} despuesUrl={despues} />
+          <Text fontSize="xs" color="ink.500" textAlign="center" mt="2">
+            Deslizá para ver el antes y el después.
+          </Text>
+        </Box>
+      ) : (
+        <Grid
+          templateColumns={{ base: "1fr", sm: "repeat(2, minmax(0, 1fr))" }}
+          gap="4"
+        >
+          <MarcoImagen
+            url={antes}
+            alt="Foto de antes de la sesión"
+            etiqueta="Antes"
+            textoVacio="Sin foto del antes"
+            onAbrir={() => {
+              const url = urlDeArchivo(antes);
+              if (url) setAmpliada({ url: antes ?? "", titulo: "Foto de antes" });
+            }}
+          />
+          <MarcoImagen
+            url={despues}
+            alt="Foto de después de la sesión"
+            etiqueta="Después"
+            textoVacio="Sin foto del después"
+            onAbrir={() => {
+              const url = urlDeArchivo(despues);
+              if (url) setAmpliada({ url: despues ?? "", titulo: "Foto de después" });
+            }}
+          />
+        </Grid>
+      )}
+
+      <VisorFoto
+        url={ampliada?.url ?? null}
+        titulo={ampliada?.titulo ?? ""}
+        onCerrar={() => setAmpliada(null)}
+      />
+    </>
+  );
 }
 
 /* ─────────────────────────────────────── Página ─────────────────────────────────────── */
@@ -453,6 +799,7 @@ export function GroomingPage() {
   const [formularioAbierto, setFormularioAbierto] = useState(false);
   const [confirmarCancelacion, setConfirmarCancelacion] =
     useState<GroomingSesion | null>(null);
+  const [cambiandoId, setCambiandoId] = useState<number | null>(null);
 
   const { texto, setTexto, busqueda } = useBusquedaDiferida("");
   const rango = useMemo(() => rangoPeriodo(periodo), [periodo]);
@@ -475,10 +822,46 @@ export function GroomingPage() {
     [busqueda, estado, peluqueroId, periodo],
   );
 
+  const puedeEditar = puede("grooming.editar");
+
+  async function cambiarEstadoSesion(
+    sesion: GroomingSesion,
+    nuevo: EstadoGrooming,
+  ) {
+    setCambiandoId(sesion.id);
+    try {
+      await cambiarEstado.mutateAsync({ id: sesion.id, estado: nuevo });
+      toaster.success({
+        title:
+          nuevo === "finalizada"
+            ? "Sesión finalizada"
+            : nuevo === "en_proceso"
+              ? "Atención iniciada"
+              : "Estado actualizado",
+        description: `${sesion.paciente.nombre} · ${etiquetaEstadoGrooming(nuevo)}.`,
+      });
+      setConfirmarCancelacion(null);
+    } catch (error) {
+      toaster.error({
+        title: "No se pudo cambiar el estado",
+        description: mensajeDeError(error),
+      });
+    } finally {
+      setCambiandoId(null);
+    }
+  }
+
   const columnas = useMemo(
     () =>
-      columnasGrooming((registro) => setSesionSeleccionadaId(registro.id)),
-    [],
+      columnasGrooming({
+        onVer: (registro) => setSesionSeleccionadaId(registro.id),
+        onAvanzar: (registro, nuevo) => void cambiarEstadoSesion(registro, nuevo),
+        puedeEditar,
+        cambiandoId,
+      }),
+    // `cambiarEstadoSesion` sólo usa setters y la mutación, estables en la práctica.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [puedeEditar, cambiandoId],
   );
 
   function abrirNueva() {
@@ -493,32 +876,34 @@ export function GroomingPage() {
     setSesionSeleccionadaId(null);
   }
 
-  async function cambiarEstadoSesion(
-    sesion: GroomingSesion,
-    nuevo: EstadoGrooming,
-  ) {
-    try {
-      await cambiarEstado.mutateAsync({ id: sesion.id, estado: nuevo });
-      toaster.success({
-        title: "Estado actualizado",
-        description: `${sesion.paciente.nombre} · ${etiquetaEstadoGrooming(nuevo)}.`,
-      });
-      setConfirmarCancelacion(null);
-    } catch (error) {
-      toaster.error({
-        title: "No se pudo cambiar el estado",
-        description: mensajeDeError(error),
-      });
-    }
+  function limpiarFiltros() {
+    setTexto("");
+    setEstado("");
+    setPeluqueroId("");
+    setPeriodo("todas");
+  }
+
+  /** Las tarjetas de resumen funcionan como atajos de filtro. */
+  function filtrarDesdeTarjeta(nuevo: EstadoGrooming, nuevoPeriodo: Periodo = "todas") {
+    const yaActiva = estado === nuevo && periodo === nuevoPeriodo;
+    setEstado(yaActiva ? "" : nuevo);
+    setPeriodo(yaActiva ? "todas" : nuevoPeriodo);
   }
 
   const datosFicha = detalle.data;
   const resumenDatos = resumen.data;
-  const filtrosActivos = Boolean(busqueda || estado || peluqueroId) ||
-    periodo !== "todas";
+  const filtrosActivos =
+    Boolean(busqueda || estado || peluqueroId) || periodo !== "todas";
+  const siguienteFicha = datosFicha ? siguienteEstado(datosFicha.estado) : null;
+  const accionFicha = siguienteFicha ? ACCIONES_SIGUIENTE[siguienteFicha] : null;
+  const IconoAccionFicha = accionFicha?.icono;
+  const fichaEditable =
+    datosFicha && !["finalizada", "cancelada"].includes(datosFicha.estado);
 
   return (
     <>
+      <EstilosGrooming />
+
       <PageHeader
         titulo="Grooming"
         descripcion="Sesiones de peluquería, servicios y seguimiento visual."
@@ -541,33 +926,47 @@ export function GroomingPage() {
         mb="5"
       >
         <TarjetaResumen
+          indice={0}
           icono={Clock}
           etiqueta="Pendientes"
-          valor={String(resumenDatos?.pendientes ?? 0)}
+          valor={resumenDatos?.pendientes ?? 0}
+          formato={String}
           detalle="Esperando atención"
           color="orange"
           cargando={resumen.isPending}
+          activa={estado === "pendiente" && periodo === "todas"}
+          onClick={() => filtrarDesdeTarjeta("pendiente")}
         />
         <TarjetaResumen
+          indice={1}
           icono={Scissors}
           etiqueta="En proceso"
-          valor={String(resumenDatos?.enProceso ?? 0)}
+          valor={resumenDatos?.enProceso ?? 0}
+          formato={String}
           detalle="Trabajándose ahora"
           color="blue"
           cargando={resumen.isPending}
+          activa={estado === "en_proceso" && periodo === "todas"}
+          onClick={() => filtrarDesdeTarjeta("en_proceso")}
         />
         <TarjetaResumen
+          indice={2}
           icono={CheckCircle2}
           etiqueta="Finalizadas hoy"
-          valor={String(resumenDatos?.finalizadasHoy ?? 0)}
+          valor={resumenDatos?.finalizadasHoy ?? 0}
+          formato={String}
           detalle="Sesiones completadas"
           color="green"
           cargando={resumen.isPending}
+          activa={estado === "finalizada" && periodo === "hoy"}
+          onClick={() => filtrarDesdeTarjeta("finalizada", "hoy")}
         />
         <TarjetaResumen
+          indice={3}
           icono={Banknote}
           etiqueta="Ingresos del mes"
-          valor={precio(resumenDatos?.ingresosMes ?? 0)}
+          valor={Number(resumenDatos?.ingresosMes ?? 0)}
+          formato={precio}
           detalle="Sesiones finalizadas"
           color="purple"
           cargando={resumen.isPending}
@@ -623,24 +1022,6 @@ export function GroomingPage() {
                 )}
               </Box>
 
-              <NativeSelect.Root size="sm" w={{ base: "full", sm: "10rem" }}>
-                <NativeSelect.Field
-                  value={estado}
-                  onChange={(evento) =>
-                    setEstado(evento.target.value as EstadoGrooming | "")
-                  }
-                  aria-label="Filtrar por estado"
-                >
-                  <option value="">Todos los estados</option>
-                  {ESTADOS_GROOMING.map((item) => (
-                    <option key={item.valor} value={item.valor}>
-                      {item.etiqueta}
-                    </option>
-                  ))}
-                </NativeSelect.Field>
-                <NativeSelect.Indicator />
-              </NativeSelect.Root>
-
               <NativeSelect.Root size="sm" w={{ base: "full", sm: "11rem" }}>
                 <NativeSelect.Field
                   value={peluqueroId}
@@ -657,31 +1038,63 @@ export function GroomingPage() {
                 <NativeSelect.Indicator />
               </NativeSelect.Root>
 
-              <chakra.select
-                value={periodo}
-                onChange={(evento) =>
-                  setPeriodo(evento.target.value as Periodo)
-                }
-                aria-label="Filtrar por período"
-                h="8"
-                px="2.5"
-                pr="7"
-                borderRadius="md"
-                borderWidth="1px"
-                borderColor="ink.300"
-                bg="white"
-                fontSize="sm"
-                color="ink.800"
-                w={{ base: "full", sm: "9.5rem" }}
-              >
-                <option value="todas">Todo el historial</option>
-                <option value="hoy">Hoy</option>
-                <option value="semana">Esta semana</option>
-                <option value="mes">Este mes</option>
-              </chakra.select>
+              <NativeSelect.Root size="sm" w={{ base: "full", sm: "10rem" }}>
+                <NativeSelect.Field
+                  value={periodo}
+                  onChange={(evento) =>
+                    setPeriodo(evento.target.value as Periodo)
+                  }
+                  aria-label="Filtrar por período"
+                >
+                  <option value="todas">Todo el historial</option>
+                  <option value="hoy">Hoy</option>
+                  <option value="semana">Esta semana</option>
+                  <option value="mes">Este mes</option>
+                </NativeSelect.Field>
+                <NativeSelect.Indicator />
+              </NativeSelect.Root>
             </Flex>
           }
         />
+
+        {/* Filtro por estado: el mismo orden que el flujo de trabajo. */}
+        <Flex
+          gap="2"
+          wrap="wrap"
+          align="center"
+          px={{ base: "4", md: "5" }}
+          py="3"
+          borderBottomWidth="1px"
+          borderColor="ink.200"
+          role="group"
+          aria-label="Filtrar por estado"
+        >
+          <ChipEstado
+            etiqueta="Todas"
+            activo={estado === ""}
+            onClick={() => setEstado("")}
+          />
+          {ESTADOS_GROOMING.map((item) => (
+            <ChipEstado
+              key={item.valor}
+              etiqueta={item.etiqueta}
+              paleta={colorEstadoGrooming(item.valor)}
+              activo={estado === item.valor}
+              onClick={() => setEstado(estado === item.valor ? "" : item.valor)}
+            />
+          ))}
+
+          {filtrosActivos && (
+            <Button
+              size="xs"
+              variant="ghost"
+              ml="auto"
+              onClick={limpiarFiltros}
+            >
+              <X size={14} /> Quitar filtros
+            </Button>
+          )}
+        </Flex>
 
         {consulta.isPending ? (
           <CargandoTabla />
@@ -715,6 +1128,7 @@ export function GroomingPage() {
               vacioDetalle="Cuando registres la primera, aparecerá en esta lista."
               hayBusqueda={filtrosActivos}
               claveFila={(fila) => fila.id}
+              onFilaClick={(fila) => setSesionSeleccionadaId(fila.id)}
             />
             <Paginacion
               pagina={pagina}
@@ -745,15 +1159,7 @@ export function GroomingPage() {
                 </EmptyState.Description>
               </VStack>
               {filtrosActivos ? (
-                <Button
-                  variant="outline"
-                  onClick={() => {
-                    setTexto("");
-                    setEstado("");
-                    setPeluqueroId("");
-                    setPeriodo("todas");
-                  }}
-                >
+                <Button variant="outline" onClick={limpiarFiltros}>
                   Quitar filtros
                 </Button>
               ) : (
@@ -878,8 +1284,9 @@ export function GroomingPage() {
                 {mensajeDeError(detalle.error)}
               </Alert>
             ) : datosFicha ? (
-              <Stack gap="4">
-                <Tarjeta>
+              <Stack gap="4" key={datosFicha.id}>
+                {/* Paciente y flujo de trabajo */}
+                <Tarjeta indice={0}>
                   <Flex align="center" gap="4" wrap="wrap">
                     <AvatarPaciente nombre={datosFicha.paciente.nombre} />
                     <Box flex="1" minW="12rem">
@@ -904,9 +1311,26 @@ export function GroomingPage() {
                     </Box>
                     <EstadoBadge estado={datosFicha.estado} />
                   </Flex>
+
+                  <Box
+                    mt="5"
+                    pt="5"
+                    borderTopWidth="1px"
+                    borderColor="ink.100"
+                  >
+                    <FlujoEstado estado={datosFicha.estado} />
+                    <Text
+                      fontSize="xs"
+                      color="ink.500"
+                      textAlign="center"
+                      mt="3.5"
+                    >
+                      {pistaDeEstado(datosFicha.estado)}
+                    </Text>
+                  </Box>
                 </Tarjeta>
 
-                <Tarjeta>
+                <Tarjeta indice={1}>
                   <TituloTarjeta icono={Scissors}>
                     Servicio realizado
                   </TituloTarjeta>
@@ -934,22 +1358,26 @@ export function GroomingPage() {
                           : null
                       }
                     />
-                    <Dato
-                      titulo="Duración"
-                      valor={duracion(datosFicha)}
-                    />
-                    <Dato
-                      titulo="Precio"
-                      valor={precio(datosFicha.precio)}
-                    />
+                    <Dato titulo="Duración" valor={duracion(datosFicha)} />
+                    <Dato titulo="Precio" valor={precio(datosFicha.precio)} />
                     <Dato
                       titulo="Observaciones"
                       valor={datosFicha.observaciones}
+                      ancho
                     />
                   </Grid>
                 </Tarjeta>
 
-                <Tarjeta>
+                <Tarjeta indice={2}>
+                  <TituloTarjeta icono={Camera}>Antes y después</TituloTarjeta>
+                  <SeccionFotos
+                    key={datosFicha.id}
+                    antes={datosFicha.fotoAntesUrl}
+                    despues={datosFicha.fotoDespuesUrl}
+                  />
+                </Tarjeta>
+
+                <Tarjeta indice={3}>
                   <TituloTarjeta icono={CalendarDays}>
                     Vínculo con la agenda
                   </TituloTarjeta>
@@ -995,28 +1423,6 @@ export function GroomingPage() {
                     </Text>
                   )}
                 </Tarjeta>
-
-                <Tarjeta>
-                  <TituloTarjeta icono={Search}>
-                    Antes y después
-                  </TituloTarjeta>
-                  <Grid
-                    templateColumns={{
-                      base: "1fr",
-                      sm: "repeat(2, minmax(0, 1fr))",
-                    }}
-                    gap="4"
-                  >
-                    <FotoSesion
-                      titulo="Antes"
-                      url={datosFicha.fotoAntesUrl}
-                    />
-                    <FotoSesion
-                      titulo="Después"
-                      url={datosFicha.fotoDespuesUrl}
-                    />
-                  </Grid>
-                </Tarjeta>
               </Stack>
             ) : null}
           </DialogBody>
@@ -1039,49 +1445,33 @@ export function GroomingPage() {
                 Cerrar
               </Button>
 
-              {puede("grooming.editar") &&
-                !["finalizada", "cancelada"].includes(datosFicha.estado) && (
-                  <>
-                    <Button
-                      variant="outline"
-                      colorPalette="red"
-                      onClick={() => setConfirmarCancelacion(datosFicha)}
-                    >
-                      <Ban size={16} /> Cancelar sesión
-                    </Button>
-
-                    {datosFicha.estado === "pendiente" ? (
-                      <Button
-                        variant="outline"
-                        colorPalette="blue"
-                        loading={cambiarEstado.isPending}
-                        onClick={() =>
-                          void cambiarEstadoSesion(datosFicha, "en_proceso")
-                        }
-                      >
-                        <Play size={16} /> Iniciar atención
-                      </Button>
-                    ) : (
-                      <Button
-                        variant="outline"
-                        colorPalette="green"
-                        loading={cambiarEstado.isPending}
-                        onClick={() =>
-                          void cambiarEstadoSesion(datosFicha, "finalizada")
-                        }
-                      >
-                        <Check size={16} /> Finalizar
-                      </Button>
-                    )}
-                  </>
-                )}
-
-              {puede("grooming.editar") &&
-                !["finalizada", "cancelada"].includes(datosFicha.estado) && (
-                  <Button colorPalette="brand" onClick={editarDetalle}>
-                    <Pencil size={16} /> Editar sesión
+              {puedeEditar && fichaEditable && (
+                <>
+                  <Button
+                    variant="outline"
+                    colorPalette="red"
+                    onClick={() => setConfirmarCancelacion(datosFicha)}
+                  >
+                    <Ban size={16} /> Cancelar sesión
                   </Button>
-                )}
+
+                  <Button variant="outline" colorPalette="brand" onClick={editarDetalle}>
+                    <Pencil size={16} /> Editar
+                  </Button>
+
+                  {siguienteFicha && accionFicha && IconoAccionFicha && (
+                    <Button
+                      colorPalette={accionFicha.paleta}
+                      loading={cambiandoId === datosFicha.id}
+                      onClick={() =>
+                        void cambiarEstadoSesion(datosFicha, siguienteFicha)
+                      }
+                    >
+                      <IconoAccionFicha size={16} /> {accionFicha.largo}
+                    </Button>
+                  )}
+                </>
+              )}
             </DialogFooter>
           )}
         </DialogContent>
@@ -1091,7 +1481,7 @@ export function GroomingPage() {
       <DialogRoot
         open={confirmarCancelacion !== null}
         onOpenChange={(valor) => {
-          if (!valor.open && !cambiarEstado.isPending) {
+          if (!valor.open && cambiandoId === null) {
             setConfirmarCancelacion(null);
           }
         }}
@@ -1113,7 +1503,7 @@ export function GroomingPage() {
             right="3"
             borderRadius="full"
             onClick={() => setConfirmarCancelacion(null)}
-            disabled={cambiarEstado.isPending}
+            disabled={cambiandoId !== null}
             aria-label="Cerrar confirmación"
           >
             <X size={18} />
@@ -1140,13 +1530,13 @@ export function GroomingPage() {
             <Button
               variant="ghost"
               onClick={() => setConfirmarCancelacion(null)}
-              disabled={cambiarEstado.isPending}
+              disabled={cambiandoId !== null}
             >
               Volver
             </Button>
             <Button
               colorPalette="red"
-              loading={cambiarEstado.isPending}
+              loading={cambiandoId !== null}
               loadingText="Cancelando…"
               onClick={() =>
                 confirmarCancelacion &&
@@ -1159,46 +1549,5 @@ export function GroomingPage() {
         </DialogContent>
       </DialogRoot>
     </>
-  );
-}
-
-function FotoSesion({
-  titulo,
-  url,
-}: {
-  titulo: string;
-  url: string | null;
-}) {
-  const src = urlDeArchivo(url);
-
-  return (
-    <Box>
-      <Text fontSize="xs" fontWeight="medium" color="ink.500" mb="1.5">
-        {titulo}
-      </Text>
-      <Flex
-        align="center"
-        justify="center"
-        h="40"
-        borderRadius="lg"
-        overflow="hidden"
-        borderWidth="1px"
-        borderColor="ink.200"
-        bg="ink.100"
-        color="ink.400"
-      >
-        {src ? (
-          <chakra.img
-            src={src}
-            alt={`Foto ${titulo.toLowerCase()} de la sesión`}
-            w="full"
-            h="full"
-            objectFit="cover"
-          />
-        ) : (
-          <Text fontSize="xs">Sin foto</Text>
-        )}
-      </Flex>
-    </Box>
   );
 }

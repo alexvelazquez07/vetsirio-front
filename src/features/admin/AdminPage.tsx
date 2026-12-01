@@ -22,14 +22,14 @@ import {
   MessageCircle,
   Pencil,
   Save,
-  Search,
   ShieldCheck,
   ShieldOff,
   Timer,
   TriangleAlert,
 } from "lucide-react";
-import { useMemo, useState } from "react";
+import { useCallback, useMemo, useState } from "react";
 
+import { CampoBusqueda } from "@/components/data/CampoBusqueda";
 import { DataTable } from "@/components/data/DataTable";
 import { FormDialog } from "@/components/data/FormDialog";
 import { Paginacion, useBusquedaDiferida } from "@/components/data/Paginacion";
@@ -65,8 +65,10 @@ import {
   type SolicitudAdmin,
   type VeterinariaAdmin,
 } from "./admin.service";
+import { useResumenSugerencias } from "./admin-sugerencias.service";
+import { AlertaSugerencias, SugerenciasAdmin } from "./SugerenciasAdmin";
 
-type Vista = "solicitudes" | "configuracion" | "prueba";
+type Vista = "solicitudes" | "configuracion" | "prueba" | "sugerencias";
 
 const ESTADO_META: Record<
   EstadoSolicitud,
@@ -118,6 +120,9 @@ const PRECIO_MAXIMO = 999_999_999;
  * - **Prueba gratuita**: los días de trial por defecto de la plataforma. Cada
  *   veterinaria conserva el snapshot con el que se registró; para una cuenta
  *   puntual se edita desde la solicitud.
+ * - **Sugerencias**: la bandeja de feedback que mandan los usuarios desde el
+ *   menú "Sugerencias". Las listas de Solicitudes y Prueba gratuita muestran
+ *   una columna con la alerta de mensajes nuevos por veterinaria.
  *
  * El pago se coordina fuera del sistema: activar no registra dinero.
  */
@@ -131,6 +136,36 @@ export function AdminPage() {
   const consulta = useSolicitudes({ estado, busqueda, pagina });
   const activar = useActivarSolicitud();
   const actualizar = useActualizarSolicitud();
+
+  // ── Sugerencias ─────────────────────────────────────────────────────────
+  // El filtro lo setea la columna de alerta de las listas; la pestaña también
+  // se puede abrir sin filtro desde el menú de pestañas.
+  const [veterinariaSugerencias, setVeterinariaSugerencias] = useState<{
+    id: number;
+    nombre: string;
+  } | null>(null);
+
+  const resumenSugerencias = useResumenSugerencias();
+
+  const nuevasPorVeterinaria = useMemo(() => {
+    const mapa = new Map<number, number>();
+
+    for (const fila of resumenSugerencias.data?.porVeterinaria ?? []) {
+      mapa.set(fila.veterinariaId, fila.nuevas);
+    }
+
+    return mapa;
+  }, [resumenSugerencias.data]);
+
+  const abrirSugerencias = useCallback(
+    (veterinaria: { id: number; nombre: string }) => {
+      setVeterinariaSugerencias(veterinaria);
+      setVista("sugerencias");
+    },
+    [],
+  );
+
+  const totalNuevasSugerencias = resumenSugerencias.data?.totalNuevas ?? 0;
 
   // ── Activación manual ───────────────────────────────────────────────────
   const [seleccionada, setSeleccionada] = useState<SolicitudAdmin | null>(null);
@@ -338,6 +373,24 @@ export function AdminPage() {
         },
       },
       {
+        id: "sugerencias",
+        header: "Sugerencias",
+        enableSorting: false,
+        cell: ({ row }) => (
+          <AlertaSugerencias
+            nuevas={
+              nuevasPorVeterinaria.get(row.original.veterinariaId) ?? 0
+            }
+            onClick={() =>
+              abrirSugerencias({
+                id: row.original.veterinariaId,
+                nombre: row.original.veterinaria.nombreComercial,
+              })
+            }
+          />
+        ),
+      },
+      {
         id: "acciones",
         header: "",
         enableSorting: false,
@@ -376,9 +429,10 @@ export function AdminPage() {
         ),
       },
     ],
-    // Los handlers sólo usan setters estables.
+    // Los handlers de fila sólo usan setters estables; el mapa de alertas sí
+    // cambia cuando llega una sugerencia nueva.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-    [],
+    [nuevasPorVeterinaria, abrirSugerencias],
   );
 
   const accionesListado = (
@@ -426,7 +480,7 @@ export function AdminPage() {
     <Box>
       <PageHeader
         titulo="Panel global"
-        descripcion="Solicitudes de activación, precios del plan y días de prueba. El pago se coordina fuera del sistema."
+        descripcion="Solicitudes de activación, precios del plan, días de prueba y sugerencias de los usuarios. El pago se coordina fuera del sistema."
         migas={["Inicio", "Panel global"]}
       />
 
@@ -439,7 +493,17 @@ export function AdminPage() {
         >
           <Tabs.Root
             value={vista}
-            onValueChange={({ value }) => setVista(value as Vista)}
+            onValueChange={({ value }) => {
+              const siguiente = value as Vista;
+
+              // Abrir la pestaña desde la barra muestra el historial completo;
+              // el filtro por veterinaria sólo lo setea la columna de alerta.
+              if (siguiente === "sugerencias") {
+                setVeterinariaSugerencias(null);
+              }
+
+              setVista(siguiente);
+            }}
             variant="line"
             size="md"
           >
@@ -449,6 +513,16 @@ export function AdminPage() {
                 Precio del plan
               </Tabs.Trigger>
               <Tabs.Trigger value="prueba">Prueba gratuita</Tabs.Trigger>
+              <Tabs.Trigger value="sugerencias">
+                <Flex align="center" gap="2">
+                  Sugerencias
+                  {totalNuevasSugerencias > 0 && (
+                    <Badge colorPalette="orange" variant="solid" size="sm">
+                      {totalNuevasSugerencias}
+                    </Badge>
+                  )}
+                </Flex>
+              </Tabs.Trigger>
             </Tabs.List>
           </Tabs.Root>
         </Box>
@@ -494,12 +568,23 @@ export function AdminPage() {
           <Box px={{ base: "4", md: "6" }} py={{ base: "5", md: "6" }}>
             <ConfiguracionPrecio />
           </Box>
+        ) : vista === "sugerencias" ? (
+          <Box px={{ base: "4", md: "6" }} py={{ base: "5", md: "6" }}>
+            <SugerenciasAdmin
+              key={veterinariaSugerencias?.id ?? "todas"}
+              veterinaria={veterinariaSugerencias}
+              onQuitarFiltro={() => setVeterinariaSugerencias(null)}
+            />
+          </Box>
         ) : (
           <Box px={{ base: "4", md: "6" }} py={{ base: "5", md: "6" }}>
             <Stack gap="8">
               <ConfiguracionPrueba />
               <Box borderTopWidth="1px" borderColor="ink.200" pt="6">
-                <VeterinariasPrueba />
+                <VeterinariasPrueba
+                  nuevasPorVeterinaria={nuevasPorVeterinaria}
+                  onAbrirSugerencias={abrirSugerencias}
+                />
               </Box>
             </Stack>
           </Box>
@@ -1297,65 +1382,18 @@ function FormularioPrueba({
 }
 
 /**
- * Buscador de los listados del panel.
- *
- * Es el mismo campo en solicitudes y en veterinarias: un input con icono y
- * borde de marca al enfocar. Se extrajo para que las dos listas no se separen
- * con el tiempo.
- */
-function CampoBusqueda({
-  valor,
-  onChange,
-  placeholder,
-}: {
-  valor: string;
-  onChange: (valor: string) => void;
-  placeholder: string;
-}) {
-  return (
-    <Flex position="relative" flex="1" minW={{ base: "full", lg: "20rem" }}>
-      <Box
-        position="absolute"
-        left="3"
-        top="50%"
-        transform="translateY(-50%)"
-        color="ink.400"
-        pointerEvents="none"
-      >
-        <Search size={16} />
-      </Box>
-      <chakra.input
-        value={valor}
-        onChange={(evento: React.ChangeEvent<HTMLInputElement>) =>
-          onChange(evento.target.value)
-        }
-        placeholder={placeholder}
-        pl="9"
-        h="10"
-        w="full"
-        bg="white"
-        borderWidth="1px"
-        borderColor="ink.200"
-        borderRadius="md"
-        fontSize="sm"
-        transition="border-color 0.15s ease, box-shadow 0.15s ease"
-        _hover={{ borderColor: "ink.300" }}
-        _focusVisible={{
-          borderColor: "brand.500",
-          boxShadow: "0 0 0 1px var(--chakra-colors-brand-500)",
-        }}
-      />
-    </Flex>
-  );
-}
-
-/**
  * Veterinarias en período de prueba.
  *
  * Complementa al formulario global: acá se ajusta el plazo de una cuenta
  * puntual, sin depender de que haya enviado una solicitud de activación.
  */
-function VeterinariasPrueba() {
+function VeterinariasPrueba({
+  nuevasPorVeterinaria,
+  onAbrirSugerencias,
+}: {
+  nuevasPorVeterinaria: Map<number, number>;
+  onAbrirSugerencias: (veterinaria: { id: number; nombre: string }) => void;
+}) {
   const [pagina, setPagina] = useState(1);
   const { texto, setTexto, busqueda } = useBusquedaDiferida();
   const consulta = useVeterinariasEnTrial({ busqueda, pagina });
@@ -1491,6 +1529,22 @@ function VeterinariasPrueba() {
         },
       },
       {
+        id: "sugerencias",
+        header: "Sugerencias",
+        enableSorting: false,
+        cell: ({ row }) => (
+          <AlertaSugerencias
+            nuevas={nuevasPorVeterinaria.get(row.original.id) ?? 0}
+            onClick={() =>
+              onAbrirSugerencias({
+                id: row.original.id,
+                nombre: row.original.nombreComercial,
+              })
+            }
+          />
+        ),
+      },
+      {
         id: "acciones",
         header: "",
         enableSorting: false,
@@ -1512,9 +1566,10 @@ function VeterinariasPrueba() {
         ),
       },
     ],
-    // Los handlers sólo usan setters estables.
+    // El mapa de alertas y el handler vienen del panel: cambian cuando llega
+    // una sugerencia nueva o se navega a otra veterinaria.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-    [],
+    [nuevasPorVeterinaria, onAbrirSugerencias],
   );
 
   const accionesListado = (
