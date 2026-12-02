@@ -1,0 +1,29 @@
+name: Deploy frontend to produ
+
+on:
+  push:
+    branches:
+      - produ
+
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Deploy frontend via SSH
+        uses: appleboy/ssh-action@v1.1.0
+        with:
+          host: ${{ secrets.VPS_HOST }}
+          username: ${{ secrets.VPS_USER }}
+          key: ${{ secrets.VPS_SSH_KEY }}
+          port: ${{ secrets.VPS_PORT }}
+          script: |
+            set -e
+            export NVM_DIR="$HOME/.nvm"
+            [ -s "$NVM_DIR/nvm.sh" ] && \. "$NVM_DIR/nvm.sh"
+            nvm use v24.22.1 || nvm use 24
+            export PATH="/home/deploy/.nvm/versions/node/v24.22.1/bin:$PATH"
+            cd /ruta/a/tu/proyecto-front
+            git fetch origin produ
+            git reset --hard origin/produ
+            npm ci
+            npm run build
