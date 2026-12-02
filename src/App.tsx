@@ -1,10 +1,10 @@
 import { ChakraProvider } from "@chakra-ui/react";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
-import { BrowserRouter, Navigate, Route, Routes } from "react-router-dom";
+import { BrowserRouter, Route, Routes } from "react-router-dom";
 
 import { AppShell } from "@/components/layout/AppShell";
 import { Toaster } from "@/components/ui/toaster";
-import { ProveedorAuth, useAuth } from "@/features/auth/auth.store";
+import { ProveedorAuth } from "@/features/auth/auth.store";
 import { CambiarPasswordPage } from "@/features/auth/CambiarPasswordPage";
 import { LoginPage } from "@/features/auth/LoginPage";
 import { RecuperarPasswordPage } from "@/features/auth/RecuperarPasswordPage";
@@ -39,7 +39,6 @@ import {
   RutaPrivada,
   SoloVisitantes,
 } from "@/routes/AppRoutes";
-import { rutaInicio } from "@/routes/inicioPorRol";
 import { system } from "@/theme/system";
 
 const queryClient = new QueryClient({
@@ -71,19 +70,15 @@ const queryClient = new QueryClient({
 const BASENAME = import.meta.env.BASE_URL.replace(/\/+$/, "") || undefined;
 
 /**
- * "Inicio" no es el mismo lugar para todos.
+ * "Inicio" es el panel general para todos los roles.
  *
- * El rol define la pantalla de aterrizaje (ver `routes/inicioPorRol.ts`); quien
- * no tiene un destino propio ve el panel general. Así el ítem "Inicio" del
- * menú también respeta el flujo natural de cada puesto, no sólo el login.
+ * El destino propio de cada puesto (Grooming, Agenda, Productos…) se aplica
+ * sólo después del login, desde `routes/inicioPorRol.ts`. La ruta `/` no puede
+ * reutilizar ese reparto: si lo hiciera, el ítem "Inicio" del menú devolvería al
+ * usuario a su módulo y el panel general quedaría inalcanzable.
  */
-function InicioPorRol() {
-  const { usuario, puede } = useAuth();
-  const destino = rutaInicio(usuario?.rol.nombre, puede);
-
-  if (destino === "/") return <DashboardPage />;
-
-  return <Navigate to={destino} replace />;
+function Inicio() {
+  return <DashboardPage />;
 }
 
 export default function App() {
@@ -132,7 +127,7 @@ export default function App() {
                 />
 
                 <Route element={<AppShell />}>
-                  <Route index element={<InicioPorRol />} />
+                  <Route index element={<Inicio />} />
 
                   {/* Cada mÃ³dulo con su permiso. La pantalla va conectada
                       a un permiso real aunque todavÃ­a no tenga lÃ³gica: asÃ­

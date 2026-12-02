@@ -1,14 +1,16 @@
 /**
- * Pantalla de inicio según el rol.
+ * Pantalla de aterrizaje según el rol, sólo después de iniciar sesión.
  *
  * No todos los roles trabajan desde el panel general: un peluquero pasa el día
  * en Grooming, recepción en la Agenda y farmacia en Productos. Mandarlos a
  * "Inicio" después del login les agrega un clic que hacen todas las mañanas.
  *
+ * Ojo: esto NO decide qué muestra la ruta `/`. El ítem "Inicio" del menú
+ * siempre abre el panel general; si `/` reutilizara este reparto, los roles con
+ * destino propio no podrían volver a Inicio desde el sidebar.
+ *
  * La ruta lleva el permiso que la protege. Si el rol perdió ese permiso (o el
- * rol es desconocido), se vuelve al panel general. El menú del sidebar sigue
- * siendo la fuente de verdad de qué puede ver cada rol; esto sólo decide dónde
- * aterriza.
+ * rol es desconocido), se vuelve al panel general.
  */
 
 export interface DestinoInicio {
