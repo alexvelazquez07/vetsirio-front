@@ -22,7 +22,7 @@ jobs:
             [ -s "$NVM_DIR/nvm.sh" ] && \. "$NVM_DIR/nvm.sh"
             nvm use v24.22.1 || nvm use 24
             export PATH="/home/deploy/.nvm/versions/node/v24.22.1/bin:$PATH"
-            cd /ruta/a/tu/proyecto-front
+            cd /var/www/sirio/veterinaria/vetsirio-front
             git fetch origin produ
             git reset --hard origin/produ
             npm ci
