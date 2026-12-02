@@ -219,7 +219,7 @@ export function SuscripcionPage() {
                   <Text
                     fontSize="lg"
                     fontWeight="bold"
-                    color="brand.700"
+                    color="brand.fg"
                     fontVariantNumeric="tabular-nums"
                   >
                     {formatMoneda(precioModalidad, { espacios: true })}
@@ -634,8 +634,8 @@ function TarjetaPlan({
       direction="column"
       position="relative"
       borderWidth="1px"
-      borderColor={destacada ? "purple.300" : "ink.200"}
-      bg={destacada ? "purple.50" : "white"}
+      borderColor={destacada ? "purple.emphasized" : "ink.200"}
+      bg={destacada ? "purple.subtle" : "surface"}
       borderRadius="lg"
       p="5"
     >
@@ -656,7 +656,7 @@ function TarjetaPlan({
       <Text
         fontSize="sm"
         fontWeight="semibold"
-        color={destacada ? "purple.700" : "ink.700"}
+        color={destacada ? "purple.fg" : "ink.700"}
       >
         {meta.etiqueta}
       </Text>
@@ -682,7 +682,7 @@ function TarjetaPlan({
 
       <Box minH="1.25rem" mt="2">
         {ahorro !== null && (
-          <Text fontSize="xs" fontWeight="semibold" color="green.700">
+          <Text fontSize="xs" fontWeight="semibold" color="success.fg">
             Ahorrás {formatMoneda(ahorro)}
           </Text>
         )}
@@ -711,7 +711,7 @@ function TarjetaPlan({
 function Beneficio({ children }: { children: ReactNode }) {
   return (
     <Flex align="flex-start" gap="2.5" fontSize="sm" color="ink.700">
-      <Box color="brand.600" mt="0.5" flexShrink={0}>
+      <Box color="brand.fg" mt="0.5" flexShrink={0}>
         <CheckCircle2 size={16} />
       </Box>
       <Text>{children}</Text>

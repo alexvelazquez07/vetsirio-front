@@ -587,7 +587,7 @@ export function ConfiguracionPage() {
         position="sticky"
         top="0"
         zIndex="5"
-        bg="white"
+        bg="surface"
         borderBottomWidth="1px"
         borderColor="ink.100"
         mb="8"
@@ -608,8 +608,8 @@ export function ConfiguracionPage() {
                 borderRadius="md"
                 fontSize="sm"
                 fontWeight={activa ? "semibold" : "medium"}
-                color={activa ? "brand.700" : "ink.600"}
-                bg={activa ? "brand.50" : "transparent"}
+                color={activa ? "brand.fg" : "ink.600"}
+                bg={activa ? "brand.subtle" : "transparent"}
                 transition="background 0.15s ease, color 0.15s ease"
                 _hover={{ bg: activa ? "brand.50" : "ink.50", color: "ink.900" }}
                 _focusVisible={{
@@ -740,7 +740,7 @@ export function ConfiguracionPage() {
                 borderStyle="dashed"
                 borderColor={arrastrandoLogo ? "brand.500" : "ink.300"}
                 borderRadius="lg"
-                bg={arrastrandoLogo ? "brand.50" : "ink.50"}
+                bg={arrastrandoLogo ? "brand.subtle" : "ink.50"}
                 transition="background 0.15s ease, border-color 0.15s ease"
                 onDragOver={(evento: React.DragEvent) => {
                   evento.preventDefault();
@@ -769,7 +769,7 @@ export function ConfiguracionPage() {
                   flexShrink={0}
                   overflow="hidden"
                   borderRadius="full"
-                  bg="white"
+                  bg="surface"
                   borderWidth="1px"
                   borderColor="ink.200"
                 >
@@ -923,7 +923,7 @@ export function ConfiguracionPage() {
                   borderRadius="md"
                   borderWidth="1px"
                   borderColor="ink.200"
-                  bg="white"
+                  bg="surface"
                   cursor={puedeEditar ? "pointer" : "not-allowed"}
                 />
                 <Text fontSize="sm" color="ink.600">
@@ -972,7 +972,7 @@ export function ConfiguracionPage() {
                 </Text>
               </Flex>
 
-              <Flex gap="3" wrap="wrap" align="center" p="4" bg="white">
+              <Flex gap="3" wrap="wrap" align="center" p="4" bg="surface">
                 <Button
                   size="sm"
                   color="white"
@@ -985,7 +985,7 @@ export function ConfiguracionPage() {
                 <Button
                   size="sm"
                   variant="outline"
-                  bg="white"
+                  bg="surface"
                   tabIndex={-1}
                   style={{ borderColor: colorEfectivo, color: colorEfectivo }}
                 >
@@ -1356,7 +1356,7 @@ export function ConfiguracionPage() {
                         borderRadius="lg"
                         borderWidth="1px"
                         borderColor={activo ? "brand.500" : "ink.200"}
-                        bg={activo ? "brand.50" : "white"}
+                        bg={activo ? "brand.subtle" : "surface"}
                         transition="border-color 0.15s ease, background 0.15s ease"
                         cursor={puedeEditar ? "pointer" : "not-allowed"}
                         opacity={puedeEditar ? 1 : 0.7}
@@ -1377,8 +1377,8 @@ export function ConfiguracionPage() {
                             h="9"
                             flexShrink={0}
                             borderRadius="md"
-                            bg={activo ? "brand.100" : "ink.100"}
-                            color={activo ? "brand.700" : "ink.500"}
+                            bg={activo ? "brand.muted" : "ink.100"}
+                            color={activo ? "brand.fg" : "ink.500"}
                           >
                             <Printer size={18} />
                           </Flex>
@@ -1413,7 +1413,7 @@ export function ConfiguracionPage() {
                   borderRadius="lg"
                   borderWidth="1px"
                   borderColor="ink.200"
-                  bg="white"
+                  bg="surface"
                 >
                   <Text fontSize="sm" fontWeight="semibold" color="ink.800">
                     Hoja
@@ -1448,7 +1448,7 @@ export function ConfiguracionPage() {
                           borderRadius="md"
                           borderWidth="1px"
                           borderColor={activo ? "brand.500" : "ink.200"}
-                          bg={activo ? "brand.50" : "white"}
+                          bg={activo ? "brand.subtle" : "surface"}
                           cursor={puedeEditar ? "pointer" : "not-allowed"}
                           opacity={puedeEditar ? 1 : 0.7}
                           _hover={
@@ -1739,7 +1739,7 @@ export function ConfiguracionPage() {
           wrap="wrap"
           px="4"
           py="3"
-          bg="ink.900"
+          bg="noche.900"
           color="white"
           borderRadius="lg"
           boxShadow="0 10px 30px -10px rgba(16, 24, 40, 0.45)"
@@ -1868,7 +1868,7 @@ function Campo({
               error ? "var(--chakra-colors-danger-500)" : "var(--chakra-colors-ink-200)"
             }`,
             borderRadius: "var(--chakra-radii-md)",
-            background: "white",
+            background: "var(--chakra-colors-surface)",
             fontSize: "0.9375rem",
             transition: "border-color 0.15s ease, box-shadow 0.15s ease",
           },
@@ -1948,7 +1948,7 @@ function FilaSwitch({
       borderWidth="1px"
       borderColor="ink.200"
       borderRadius="md"
-      bg="white"
+      bg="surface"
       opacity={disabled ? 0.65 : 1}
     >
       <Box minW="0">

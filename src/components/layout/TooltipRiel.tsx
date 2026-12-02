@@ -33,7 +33,7 @@ export function TooltipRiel({
         px="2.5"
         py="1.5"
         borderRadius="md"
-        bg="ink.900"
+        bg="noche.900"
         color="white"
         fontSize="xs"
         fontWeight="medium"

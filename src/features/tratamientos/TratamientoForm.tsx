@@ -129,7 +129,7 @@ function Seccion({
 }) {
   return (
     <chakra.section
-      bg="white"
+      bg="surface"
       borderWidth="1px"
       borderColor="ink.200"
       borderRadius="xl"
@@ -143,8 +143,8 @@ function Seccion({
           h="9"
           flexShrink={0}
           borderRadius="lg"
-          bg="brand.50"
-          color="brand.600"
+          bg="brand.subtle"
+          color="brand.fg"
         >
           <Icono size={18} />
         </Flex>
@@ -500,15 +500,15 @@ export function TratamientoForm({
                 gap="3"
                 p="3"
                 borderWidth="1px"
-                borderColor="brand.200"
-                bg="brand.50"
+                borderColor="brand.emphasized"
+                bg="brand.subtle"
                 borderRadius="lg"
                 wrap="wrap"
               >
                 <AvatarPaciente nombre={pacienteSeleccionado.nombre} />
                 <Box minW="0" flex="1">
                   <Flex align="center" gap="2" wrap="wrap">
-                    <Text fontWeight="semibold" color="brand.900" truncate>
+                    <Text fontWeight="semibold" color="brand.fg" truncate>
                       {pacienteSeleccionado.nombre}
                     </Text>
                     {pacienteSeleccionado.especie?.nombre && (
@@ -517,7 +517,7 @@ export function TratamientoForm({
                       </Badge>
                     )}
                   </Flex>
-                  <Text fontSize="xs" color="brand.800" mt="0.5" truncate>
+                  <Text fontSize="xs" color="brand.fg" mt="0.5" truncate>
                     Responsable: {nombreResponsable(pacienteSeleccionado)}
                   </Text>
                 </Box>
@@ -592,7 +592,7 @@ export function TratamientoForm({
                     left="0"
                     right="0"
                     top="calc(100% - 1.4rem)"
-                    bg="white"
+                    bg="surface"
                     borderWidth="1px"
                     borderColor="ink.200"
                     borderRadius="lg"
@@ -602,7 +602,7 @@ export function TratamientoForm({
                     p="1"
                   >
                     {busquedaPacientes.isError ? (
-                      <Text p="3" fontSize="sm" color="red.700">
+                      <Text p="3" fontSize="sm" color="danger.fg">
                         No se pudo buscar pacientes:{" "}
                         {mensajeDeError(busquedaPacientes.error)}
                       </Text>
@@ -634,7 +634,7 @@ export function TratamientoForm({
                             px="3"
                             py="2"
                             borderRadius="md"
-                            bg={activo ? "brand.50" : "transparent"}
+                            bg={activo ? "brand.subtle" : "transparent"}
                           >
                             <AvatarPaciente nombre={paciente.nombre} />
                             <Box minW="0">
@@ -787,7 +787,7 @@ export function TratamientoForm({
                   borderColor="ink.200"
                   borderRadius="lg"
                   p="4"
-                  bg={item.administrada ? "green.50" : "white"}
+                  bg={item.administrada ? "success.subtle" : "surface"}
                 >
                   <Flex align="center" justify="space-between" gap="3" mb="3">
                     <Flex align="center" gap="2">

@@ -21,7 +21,7 @@ import { toaster } from "@/components/ui/toaster";
 import { useAuth } from "@/features/auth/auth.store";
 import { http } from "@/services/api";
 import type { RespuestaPerfil } from "@/types/dominio";
-import logoVetSirio from "@/assets/img/02_VetSirio_logo_fondo_blanco.png";
+import { useLogoVetSirio } from "@/features/auth/useLogoVetSirio";
 import {
   cambiarPasswordSchema,
   type CambiarPasswordForm,
@@ -36,6 +36,7 @@ import {
  * registro; la temporal que definió el administrador no.
  */
 export function CambiarPasswordPage() {
+  const logoVetSirio = useLogoVetSirio();
   const { usuario, logout, limpiarSesion } = useAuth();
   const navegar = useNavigate();
   const queryClient = useQueryClient();
@@ -114,16 +115,17 @@ export function CambiarPasswordPage() {
     <Flex minH="100dvh" bg="ink.50" align="center" py="10" px="5">
       <Container maxW="26rem" p="0">
         <Box
-          bg="white"
+          bg="surface"
           borderRadius="2xl"
           borderWidth="1px"
           borderColor="ink.200"
           px={{ base: "6", md: "8" }}
           py={{ base: "7", md: "9" }}
         >
-          {/* Logo con fondo blanco: se funde con la tarjeta, que también es
-                        blanca. La imagen original es grande, así que se limita el ancho y
-                        la altura se calcula sola para no deformarla. */}
+          {/* El logo cambia de archivo con el modo: el PNG de fondo blanco
+              sobre la tarjeta clara y el transparente sobre el grafito. La
+              imagen original es grande, así que se limita el ancho y la
+              altura se calcula sola para no deformarla. */}
           <chakra.img
             src={logoVetSirio}
             alt="VetSirio — gestión veterinaria"

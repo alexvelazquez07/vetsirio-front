@@ -99,7 +99,7 @@ function Seccion({
 }) {
   return (
     <chakra.section
-      bg="white"
+      bg="surface"
       borderWidth="1px"
       borderColor="ink.200"
       borderRadius="xl"
@@ -114,8 +114,8 @@ function Seccion({
             h="9"
             flexShrink={0}
             borderRadius="lg"
-            bg="brand.50"
-            color="brand.600"
+            bg="brand.subtle"
+            color="brand.fg"
           >
             <Icono size={18} />
           </Flex>
@@ -189,8 +189,8 @@ function FilaInterruptor({
       gap="3"
       p="3"
       borderWidth="1px"
-      borderColor={checked ? "brand.200" : "ink.200"}
-      bg={checked ? "brand.50" : "white"}
+      borderColor={checked ? "brand.emphasized" : "ink.200"}
+      bg={checked ? "brand.subtle" : "surface"}
       borderRadius="lg"
       transition="background 0.15s ease, border-color 0.15s ease"
     >

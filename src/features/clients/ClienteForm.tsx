@@ -110,7 +110,7 @@ function Seccion({
 }) {
   return (
     <chakra.section
-      bg="white"
+      bg="surface"
       borderWidth="1px"
       borderColor="ink.200"
       borderRadius="xl"
@@ -125,8 +125,8 @@ function Seccion({
             h="9"
             flexShrink={0}
             borderRadius="lg"
-            bg="brand.50"
-            color="brand.600"
+            bg="brand.subtle"
+            color="brand.fg"
           >
             <Icono size={18} />
           </Flex>
@@ -603,9 +603,9 @@ export function ClienteForm({
                     borderWidth="1px"
                     borderColor="ink.200"
                     borderRadius="lg"
-                    bg="white"
+                    bg="surface"
                     transition="border-color 0.15s ease, background 0.15s ease"
-                    _hover={{ borderColor: "brand.300", bg: "brand.50" }}
+                    _hover={{ borderColor: "brand.300", bg: "brand.subtle" }}
                     _focusVisible={{
                       outline: "2px solid",
                       outlineColor: "brand.500",

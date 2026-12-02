@@ -354,7 +354,7 @@ export function ProveedorForm({
             resize="vertical"
             fontSize="sm"
             lineHeight="1.6"
-            bg="white"
+            bg="surface"
             borderWidth="1px"
             borderColor="ink.200"
             borderRadius="md"
@@ -454,7 +454,7 @@ function CampoConIcono({
           maxLength={maxLength}
           required={required}
           autoFocus={autoFocus}
-          bg="white"
+          bg="surface"
           borderWidth="1px"
           borderColor={error ? "danger.500" : "ink.200"}
           borderRadius="md"

@@ -176,7 +176,7 @@ function Seccion({
 }) {
   return (
     <chakra.section
-      bg="white"
+      bg="surface"
       borderWidth="1px"
       borderColor="ink.200"
       borderRadius="xl"
@@ -196,8 +196,8 @@ function Seccion({
           h="7"
           flexShrink={0}
           borderRadius="md"
-          bg="brand.50"
-          color="brand.600"
+          bg="brand.subtle"
+          color="brand.fg"
         >
           <Icono size={15} />
         </Flex>
@@ -434,11 +434,11 @@ function FotoMascota({
             borderRadius="2xl"
             borderWidth="2px"
             borderStyle="dashed"
-            borderColor="brand.200"
-            bg="brand.50"
-            color="brand.600"
+            borderColor="brand.emphasized"
+            bg="brand.subtle"
+            color="brand.fg"
             transition="background 0.15s ease, border-color 0.15s ease"
-            _hover={{ bg: "brand.100", borderColor: "brand.300" }}
+            _hover={{ bg: "brand.muted", borderColor: "brand.300" }}
           >
             <PawPrint size={44} />
             <Text fontSize="sm" fontWeight="medium">
@@ -453,7 +453,7 @@ function FotoMascota({
               type="button"
               size="xs"
               borderRadius="full"
-              bg="white"
+              bg="surface"
               color="ink.800"
               boxShadow="md"
               _hover={{ bg: "ink.50" }}
@@ -467,10 +467,10 @@ function FotoMascota({
               type="button"
               size="xs"
               borderRadius="full"
-              bg="white"
-              color="red.600"
+              bg="surface"
+              color="danger.fg"
               boxShadow="md"
-              _hover={{ bg: "red.50" }}
+              _hover={{ bg: "danger.subtle" }}
               onClick={onQuitar}
               aria-label="Quitar foto"
               title="Quitar foto"
@@ -490,8 +490,8 @@ function FotoMascota({
             borderWidth="2px"
             borderStyle="dashed"
             borderColor="brand.500"
-            bg="whiteAlpha.900"
-            color="brand.700"
+            bg="surface"
+            color="brand.fg"
             pointerEvents="none"
           >
             <Text fontSize="sm" fontWeight="semibold">
@@ -509,10 +509,10 @@ function FotoMascota({
             direction="column"
             gap="2"
             borderRadius="2xl"
-            bg="whiteAlpha.800"
+            bg="surface"
             role="status"
           >
-            <Spinner size="lg" color="brand.600" />
+            <Spinner size="lg" color="brand.fg" />
             <Text fontSize="xs" fontWeight="medium" color="ink.700">
               Subiendo…
             </Text>
@@ -1002,17 +1002,17 @@ export function PacienteForm({
                 gap="3"
                 p="2.5"
                 borderWidth="1px"
-                borderColor="brand.200"
-                bg="brand.50"
+                borderColor="brand.emphasized"
+                bg="brand.subtle"
                 borderRadius="lg"
               >
                 <AvatarCliente nombre={clienteElegido.nombre} size="md" />
                 <Box minW="0" flex="1">
-                  <Text fontSize="sm" fontWeight="semibold" color="brand.900" truncate>
+                  <Text fontSize="sm" fontWeight="semibold" color="brand.fg" truncate>
                     {clienteElegido.nombre}
                   </Text>
                   {clienteElegido.detalle && (
-                    <Text fontSize="xs" color="brand.800" truncate>
+                    <Text fontSize="xs" color="brand.fg" truncate>
                       {clienteElegido.detalle}
                     </Text>
                   )}
@@ -1093,7 +1093,7 @@ export function PacienteForm({
                     left="0"
                     right="0"
                     top="calc(100% + 4px)"
-                    bg="white"
+                    bg="surface"
                     borderWidth="1px"
                     borderColor="ink.200"
                     borderRadius="lg"
@@ -1138,7 +1138,7 @@ export function PacienteForm({
                             py="1.5"
                             textAlign="left"
                             borderRadius="md"
-                            bg={activo ? "brand.50" : "transparent"}
+                            bg={activo ? "brand.subtle" : "transparent"}
                           >
                             <AvatarCliente nombre={cliente.nombreCompleto} />
                             <Box minW="0">

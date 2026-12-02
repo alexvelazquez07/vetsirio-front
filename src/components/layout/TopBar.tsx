@@ -14,6 +14,7 @@ import { MENU } from "@/routes/menu";
 import { BuscadorGlobal } from "./BuscadorGlobal";
 import { MenuUsuario } from "./MenuUsuario";
 import { NotificacionesMenu } from "./NotificacionesMenu";
+import { ThemeToggle } from "./ThemeToggle";
 
 /**
  * Barra superior.
@@ -82,7 +83,7 @@ export function TopBar({
       gap="3"
       h="16"
       px={{ base: "3", md: "5" }}
-      bg="white"
+      bg="surface"
       borderBottomWidth="1px"
       borderColor="ink.200"
       position="sticky"
@@ -163,7 +164,7 @@ export function TopBar({
             px="1.5"
             py="0.5"
             borderRadius="sm"
-            bg="white"
+            bg="surface"
             borderWidth="1px"
             borderColor="ink.200"
             fontFamily="mono"
@@ -174,6 +175,8 @@ export function TopBar({
         </chakra.button>
 
         <NotificacionesMenu />
+
+        <ThemeToggle />
 
         <PopoverRoot positioning={{ placement: "bottom-end" }}>
           <PopoverTrigger asChild>
@@ -193,7 +196,7 @@ export function TopBar({
             </chakra.button>
           </PopoverTrigger>
 
-          <PopoverContent bg="white" borderColor="ink.200" boxShadow="xl" maxW="18rem">
+          <PopoverContent bg="surface" borderColor="ink.200" boxShadow="xl" maxW="18rem">
             <Text fontWeight="semibold" color="ink.900">
               ¿Necesitás ayuda?
             </Text>

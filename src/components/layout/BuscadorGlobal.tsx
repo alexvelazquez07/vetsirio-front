@@ -176,7 +176,7 @@ export function BuscadorGlobal({ abierto, onCerrar }: Props) {
         p="0"
         gap="0"
         overflow="hidden"
-        bg="white"
+        bg="surface"
         borderColor="ink.200"
         boxShadow="0 32px 80px -24px rgb(19 28 41 / 0.45)"
         borderRadius={{ base: "none", md: "2xl" }}
@@ -242,7 +242,7 @@ export function BuscadorGlobal({ abierto, onCerrar }: Props) {
                   h="3.5"
                   borderRadius="full"
                   borderWidth="2px"
-                  borderColor="brand.200"
+                  borderColor="brand.emphasized"
                   borderTopColor="brand.500"
                   animation="vetsirio-giro 700ms linear infinite"
                   aria-label="Buscando"
@@ -407,7 +407,7 @@ function FilaPaciente({
         {paciente.chipId ? `Chip ${paciente.chipId}` : edad(paciente)}
       </Text>
 
-      <Box color={activo ? "brand.600" : "ink.300"} flexShrink={0}>
+      <Box color={activo ? "brand.fg" : "ink.300"} flexShrink={0}>
         <ChevronRight size={17} />
       </Box>
     </Fila>
@@ -442,7 +442,7 @@ function FilaModulo({
         w="9"
         h="9"
         borderRadius="lg"
-        bg={activo ? "white" : "brand.subtle"}
+        bg={activo ? "surface" : "brand.subtle"}
         color="brand.fg"
         flexShrink={0}>
         <Icono size={17} />
@@ -457,7 +457,7 @@ function FilaModulo({
         </Text>
       </Box>
 
-      <Box color={activo ? "brand.600" : "ink.300"} flexShrink={0}>
+      <Box color={activo ? "brand.fg" : "ink.300"} flexShrink={0}>
         <ArrowRight size={16} />
       </Box>
     </Fila>

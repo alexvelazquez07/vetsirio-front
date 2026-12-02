@@ -275,7 +275,7 @@ function TarjetaIndicador({
 }) {
   return (
     <Box
-      bg="white"
+      bg="surface"
       borderWidth="1px"
       borderColor="ink.200"
       borderRadius="xl"
@@ -424,7 +424,7 @@ function PanelCaja({ caja }: { caja: CajaPanel }) {
               as="p"
               fontSize="3xl"
               fontWeight="bold"
-              color="brand.700"
+              color="brand.fg"
               lineHeight="1"
               mt="1"
               fontVariantNumeric="tabular-nums"
@@ -846,7 +846,7 @@ function TrialResumen() {
           as="span"
           fontSize="4xl"
           fontWeight="bold"
-          color={enZonaDeAviso ? "warning.600" : "brand.700"}
+          color={enZonaDeAviso ? "warning.600" : "brand.fg"}
           lineHeight="1"
         >
           {diasRestantes ?? 0}

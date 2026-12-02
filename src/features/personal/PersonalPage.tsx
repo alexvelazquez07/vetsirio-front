@@ -293,7 +293,7 @@ export function PersonalPage() {
                   p="1.5"
                   borderRadius="md"
                   color="ink.500"
-                  _hover={{ bg: "ink.100", color: "brand.600" }}
+                  _hover={{ bg: "ink.100", color: "brand.fg" }}
                   aria-label={`Editar ${row.original.nombreCompleto}`}
                   title="Editar"
                 >
@@ -369,7 +369,7 @@ export function PersonalPage() {
           pl="9"
           h="10"
           w="full"
-          bg="white"
+          bg="surface"
           borderWidth="1px"
           borderColor="ink.200"
           borderRadius="md"
@@ -629,7 +629,7 @@ function RolesYPermisos({
               borderWidth="1px"
               borderColor="ink.200"
               borderRadius="lg"
-              bg="white"
+              bg="surface"
               overflow="hidden"
             >
               <Flex

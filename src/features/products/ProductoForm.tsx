@@ -315,7 +315,7 @@ function TabBoton({
       fontSize={{ base: "xs", sm: "sm" }}
       fontWeight="medium"
       color="ink.600"
-      _selected={{ bg: "white", color: "brand.700", shadow: "sm" }}
+      _selected={{ bg: "surface", color: "brand.fg", shadow: "sm" }}
       _hover={{ color: "ink.900" }}
     >
       <Box display={{ base: "none", md: "inline-flex" }}>
@@ -394,8 +394,8 @@ function Interruptor({
       gap="3"
       p="3"
       borderWidth="1px"
-      borderColor={activo ? "brand.200" : "ink.200"}
-      bg={activo ? "brand.50" : "white"}
+      borderColor={activo ? "brand.emphasized" : "ink.200"}
+      bg={activo ? "brand.subtle" : "surface"}
       borderRadius="lg"
       transition="background 0.15s ease, border-color 0.15s ease"
     >
@@ -407,8 +407,8 @@ function Interruptor({
           h="8"
           flexShrink={0}
           borderRadius="md"
-          bg={activo ? "brand.100" : "ink.100"}
-          color={activo ? "brand.700" : "ink.500"}
+          bg={activo ? "brand.muted" : "ink.100"}
+          color={activo ? "brand.fg" : "ink.500"}
         >
           <Icono size={16} />
         </Flex>
@@ -494,7 +494,7 @@ function FotoProducto({
       borderStyle={src ? "solid" : "dashed"}
       borderColor={borde}
       borderRadius="xl"
-      bg="white"
+      bg="surface"
       overflow="hidden"
       transition="border-color 0.15s ease, background 0.15s ease"
       onDragOver={(evento) => {
@@ -512,7 +512,7 @@ function FotoProducto({
         position="relative"
         w="full"
         aspectRatio="4 / 3"
-        bg={arrastrando ? "brand.50" : "ink.50"}
+        bg={arrastrando ? "brand.subtle" : "ink.50"}
         overflow="hidden"
       >
         {src ? (
@@ -548,9 +548,9 @@ function FotoProducto({
             gap="2"
             w="full"
             h="full"
-            color="brand.600"
+            color="brand.fg"
             cursor="pointer"
-            _hover={{ color: "brand.700", bg: "brand.50" }}
+            _hover={{ color: "brand.fg", bg: "brand.subtle" }}
           >
             <ImagePlus size={32} />
             <Text fontSize="sm" fontWeight="semibold">
@@ -568,7 +568,7 @@ function FotoProducto({
               type="button"
               size="xs"
               variant="outline"
-              bg="white"
+              bg="surface"
               borderColor="ink.200"
               w="7"
               h="7"
@@ -585,7 +585,7 @@ function FotoProducto({
               type="button"
               size="xs"
               variant="outline"
-              bg="white"
+              bg="surface"
               borderColor="ink.200"
               colorPalette="red"
               w="7"
@@ -669,7 +669,7 @@ function VistaPrevia({
       borderColor="ink.200"
       borderRadius="xl"
       p="4"
-      bg="white"
+      bg="surface"
     >
       <Flex align="center" gap="2" mb="2">
         <Camera size={15} color="var(--chakra-colors-ink-400)" />
@@ -749,7 +749,7 @@ function VistaPrevia({
         {margen !== null && (
           <Text fontSize="xs" color="ink.500" mt="0.5">
             Margen sobre costo:{" "}
-            <chakra.span fontWeight="semibold" color="brand.700">
+            <chakra.span fontWeight="semibold" color="brand.fg">
               {margen.toFixed(1)}%
             </chakra.span>
           </Text>
@@ -799,7 +799,7 @@ function GrillaPrecios({
       borderWidth="1px"
       borderColor="ink.200"
       borderRadius="xl"
-      bg="white"
+      bg="surface"
       overflow="hidden"
     >
       <Flex
@@ -832,16 +832,16 @@ function GrillaPrecios({
           gap="2"
           px="4"
           py="2.5"
-          bg="orange.50"
+          bg="warning.subtle"
           borderBottomWidth="1px"
-          borderColor="orange.100"
+          borderColor="warning.emphasized"
         >
           <AlertTriangle
             size={15}
-            color="var(--chakra-colors-orange-600)"
+            color="var(--chakra-colors-warning-fg)"
             style={{ flexShrink: 0, marginTop: 1 }}
           />
-          <Text fontSize="xs" color="orange.800">
+          <Text fontSize="xs" color="warning.fg">
             Sin precio de venta vigente: este producto no se podrá facturar
             hasta que cargues uno con la fecha de hoy.
           </Text>
@@ -854,16 +854,16 @@ function GrillaPrecios({
           gap="2"
           px="4"
           py="2.5"
-          bg="blue.50"
+          bg="info.subtle"
           borderBottomWidth="1px"
-          borderColor="blue.100"
+          borderColor="info.emphasized"
         >
           <Clock
             size={15}
-            color="var(--chakra-colors-blue-600)"
+            color="var(--chakra-colors-info-fg)"
             style={{ flexShrink: 0, marginTop: 1 }}
           />
-          <Text fontSize="xs" color="blue.800">
+          <Text fontSize="xs" color="info.fg">
             Hay vigencias superpuestas. Al facturar se toma la de inicio más
             reciente.
           </Text>
@@ -1880,7 +1880,7 @@ export function ProductoForm({
                             w="9"
                             h="9"
                             borderRadius="lg"
-                            bg="white"
+                            bg="surface"
                             color={ganancia >= 0 ? "success.600" : "danger.600"}
                           >
                             <Beaker size={18} />

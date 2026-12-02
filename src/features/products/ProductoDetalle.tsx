@@ -108,7 +108,7 @@ function TarjetaDato({
   return (
     <Box
       p="4"
-      bg="white"
+      bg="surface"
       borderWidth="1px"
       borderColor="ink.200"
       borderRadius="xl"
@@ -252,7 +252,7 @@ export function ProductoDetalle({
                 h={{ base: "16", sm: "20" }}
                 flexShrink={0}
                 borderRadius="xl"
-                bg="white"
+                bg="surface"
                 borderWidth="1px"
                 borderColor="brand.600"
                 overflow="hidden"
@@ -333,7 +333,7 @@ export function ProductoDetalle({
                   <Text
                     fontSize="2xl"
                     fontWeight="bold"
-                    color={precioVenta > 0 ? "ink.900" : "orange.600"}
+                    color={precioVenta > 0 ? "ink.900" : "warning.fg"}
                     fontVariantNumeric="tabular-nums"
                   >
                     {precioVenta > 0
@@ -379,7 +379,7 @@ export function ProductoDetalle({
 
               <Box
                 mt="4"
-                bg="white"
+                bg="surface"
                 borderWidth="1px"
                 borderColor="ink.200"
                 borderRadius="xl"
@@ -467,7 +467,7 @@ export function ProductoDetalle({
 
               <Box
                 mt="4"
-                bg="white"
+                bg="surface"
                 borderWidth="1px"
                 borderColor="ink.200"
                 borderRadius="xl"
@@ -560,7 +560,7 @@ export function ProductoDetalle({
 
               <Box
                 mt="4"
-                bg="white"
+                bg="surface"
                 borderWidth="1px"
                 borderColor="ink.200"
                 borderRadius="xl"
@@ -677,7 +677,7 @@ export function ProductoDetalle({
             py="4"
             borderTopWidth="1px"
             borderColor="ink.200"
-            bg="white"
+            bg="surface"
             gap="2"
             flexWrap="wrap"
             flexShrink={0}

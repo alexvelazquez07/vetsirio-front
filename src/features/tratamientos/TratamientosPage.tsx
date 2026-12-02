@@ -130,7 +130,7 @@ function Tarjeta({
 }: { children: ReactNode } & ComponentProps<typeof Box>) {
   return (
     <Box
-      bg="white"
+      bg="surface"
       borderWidth="1px"
       borderColor="ink.200"
       borderRadius="xl"
@@ -157,8 +157,8 @@ function TituloTarjeta({
         w="8"
         h="8"
         borderRadius="lg"
-        bg="brand.50"
-        color="brand.600"
+        bg="brand.subtle"
+        color="brand.fg"
         flexShrink={0}
       >
         <Icono size={16} />
@@ -461,21 +461,21 @@ export function TratamientosPage() {
           wrap="wrap"
           mb="4"
           p="3"
-          bg="brand.50"
+          bg="brand.subtle"
           borderWidth="1px"
-          borderColor="brand.200"
+          borderColor="brand.emphasized"
           borderRadius="lg"
         >
           {nombrePacienteFiltrado && (
             <AvatarPaciente nombre={nombrePacienteFiltrado} size="sm" />
           )}
           <Box flex="1" minW="12rem">
-            <Text fontSize="sm" fontWeight="semibold" color="brand.900">
+            <Text fontSize="sm" fontWeight="semibold" color="brand.fg">
               {nombrePacienteFiltrado
                 ? `Tratamientos de ${nombrePacienteFiltrado}`
                 : "Tratamientos de un paciente"}
             </Text>
-            <Text fontSize="xs" color="brand.800">
+            <Text fontSize="xs" color="brand.fg">
               Estás viendo sólo los tratamientos de este paciente.
             </Text>
           </Box>
@@ -606,7 +606,7 @@ export function TratamientosPage() {
         ) : (
           <EmptyState.Root py="12">
             <EmptyState.Content>
-              <EmptyState.Indicator color="brand.600">
+              <EmptyState.Indicator color="brand.fg">
                 <Stethoscope />
               </EmptyState.Indicator>
               <VStack textAlign="center" gap="1">
@@ -671,7 +671,7 @@ export function TratamientosPage() {
             px={{ base: "4", md: "6" }}
             py="5"
             pr="16"
-            bg="white"
+            bg="surface"
             borderBottomWidth="1px"
             borderColor="ink.200"
             flexShrink="0"
@@ -839,10 +839,10 @@ export function TratamientosPage() {
                           p="3"
                           borderWidth="1px"
                           borderColor={
-                            item.administrada ? "green.200" : "ink.200"
+                            item.administrada ? "success.emphasized" : "ink.200"
                           }
                           borderRadius="lg"
-                          bg={item.administrada ? "green.50" : "white"}
+                          bg={item.administrada ? "success.subtle" : "surface"}
                           wrap="wrap"
                         >
                           <Flex
@@ -852,9 +852,9 @@ export function TratamientosPage() {
                             h="9"
                             flexShrink={0}
                             borderRadius="full"
-                            bg={item.administrada ? "green.100" : "brand.50"}
+                            bg={item.administrada ? "success.muted" : "brand.subtle"}
                             color={
-                              item.administrada ? "green.700" : "brand.600"
+                              item.administrada ? "success.fg" : "brand.600"
                             }
                           >
                             {item.administrada ? (
@@ -924,7 +924,7 @@ export function TratamientosPage() {
               borderTopWidth="1px"
               borderColor="ink.200"
               gap="2"
-              bg="white"
+              bg="surface"
               justifyContent="flex-end"
               flexWrap="wrap"
             >

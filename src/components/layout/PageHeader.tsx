@@ -104,7 +104,7 @@ export function Panel({
 } & Record<string, unknown>) {
   return (
     <Box
-      bg="white"
+      bg="surface"
       borderRadius="lg"
       borderWidth="1px"
       borderColor="ink.200"

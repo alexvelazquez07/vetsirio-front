@@ -9,6 +9,26 @@
     <link rel="manifest" href="/site.webmanifest" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <meta name="theme-color" content="#0D9E87" />
+    <script>
+      // Aplica el modo antes de que se pinte nada para evitar el parpadeo
+      // claro al recargar. La lógica vive en src/theme/color-mode.ts; esto es
+      // sólo el arranque temprano, con la misma clave de almacenamiento.
+      (function () {
+        try {
+          var guardado = localStorage.getItem("vetsirio:modo-color");
+          var oscuro =
+            guardado === "oscuro" ||
+            (guardado !== "claro" &&
+              window.matchMedia("(prefers-color-scheme: dark)").matches);
+          var raiz = document.documentElement;
+          raiz.classList.toggle("dark", oscuro);
+          raiz.dataset.modo = oscuro ? "oscuro" : "claro";
+          raiz.style.colorScheme = oscuro ? "dark" : "light";
+        } catch (error) {
+          // Sin almacenamiento disponible se sigue en claro.
+        }
+      })();
+    </script>
     <meta name="application-name" content="VetSirio" />
     <meta
       name="description"

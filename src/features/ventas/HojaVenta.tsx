@@ -66,7 +66,7 @@ export function HojaPreview({
         p="6"
         borderRadius="md"
         bg="white"
-        color="ink.500"
+        color="noche.500"
         textAlign="center"
       >
         <FileText size={22} />
@@ -99,8 +99,8 @@ export function HojaPreview({
           align="center"
           justify="center"
           w="full"
-          bg="ink.50"
-          color="ink.500"
+          bg="noche.50"
+          color="noche.500"
           style={{ aspectRatio: `${hoja.anchoMm} / ${hoja.altoMm}` }}
         >
           <Text fontSize="sm">Generando PDF…</Text>

@@ -168,7 +168,7 @@ function Seccion({
 }) {
   return (
     <chakra.section
-      bg="white"
+      bg="surface"
       borderWidth="1px"
       borderColor="ink.200"
       borderRadius="xl"
@@ -182,8 +182,8 @@ function Seccion({
           h="9"
           flexShrink={0}
           borderRadius="lg"
-          bg="brand.50"
-          color="brand.600"
+          bg="brand.subtle"
+          color="brand.fg"
         >
           <Icono size={18} />
         </Flex>
@@ -538,7 +538,7 @@ export function VacunacionForm({
         flexDirection="column"
       >
         {/* ── Encabezado ─────────────────────────────────────────────── */}
-        <DialogHeader px={{ base: "4", md: "6" }} py="5" pr="16" bg="white" borderBottomWidth="1px" borderColor="ink.200">
+        <DialogHeader px={{ base: "4", md: "6" }} py="5" pr="16" bg="surface" borderBottomWidth="1px" borderColor="ink.200">
           <Flex align="center" gap="3.5">
             <Flex
               align="center"
@@ -620,14 +620,14 @@ export function VacunacionForm({
                       gap="3"
                       p="3"
                       borderWidth="1px"
-                      borderColor="brand.200"
-                      bg="brand.50"
+                      borderColor="brand.emphasized"
+                      bg="brand.subtle"
                       borderRadius="lg"
                     >
                       <AvatarPaciente nombre={pacienteSeleccionado.nombre} size="lg" />
                       <Box minW="0" flex="1">
                         <Flex align="center" gap="2" wrap="wrap">
-                          <Text fontWeight="semibold" color="brand.900" truncate>
+                          <Text fontWeight="semibold" color="brand.fg" truncate>
                             {pacienteSeleccionado.nombre}
                           </Text>
                           {pacienteSeleccionado.especie?.nombre && (
@@ -636,7 +636,7 @@ export function VacunacionForm({
                             </Badge>
                           )}
                         </Flex>
-                        <Text fontSize="xs" color="brand.800" mt="0.5" truncate>
+                        <Text fontSize="xs" color="brand.fg" mt="0.5" truncate>
                           Responsable: {nombreResponsable(pacienteSeleccionado)}
                         </Text>
                       </Box>
@@ -709,7 +709,7 @@ export function VacunacionForm({
                         left="0"
                         right="0"
                         top="calc(100% - 1.4rem)"
-                        bg="white"
+                        bg="surface"
                         borderWidth="1px"
                         borderColor="ink.200"
                         borderRadius="lg"
@@ -719,7 +719,7 @@ export function VacunacionForm({
                         p="1"
                       >
                         {busquedaPacientes.isError ? (
-                          <Text p="3" fontSize="sm" color="red.700">
+                          <Text p="3" fontSize="sm" color="danger.fg">
                             No se pudo buscar pacientes: {mensajeDeError(busquedaPacientes.error)}
                           </Text>
                         ) : busquedaPacientes.isFetching ? (
@@ -749,7 +749,7 @@ export function VacunacionForm({
                                 px="3"
                                 py="2"
                                 borderRadius="md"
-                                bg={activo ? "brand.50" : "transparent"}
+                                bg={activo ? "brand.subtle" : "transparent"}
                               >
                                 <AvatarPaciente nombre={paciente.nombre} size="sm" />
                                 <Box minW="0">
@@ -928,8 +928,8 @@ export function VacunacionForm({
                       h="10"
                       flexShrink={0}
                       borderRadius="md"
-                      bg="brand.50"
-                      color="brand.600"
+                      bg="brand.subtle"
+                      color="brand.fg"
                     >
                       <IconoCertificado size={20} />
                     </Flex>
@@ -980,7 +980,7 @@ export function VacunacionForm({
                     borderWidth="1px"
                     borderStyle="dashed"
                     borderColor={arrastrando ? "brand.500" : "ink.300"}
-                    bg={arrastrando ? "brand.50" : "ink.50"}
+                    bg={arrastrando ? "brand.subtle" : "ink.50"}
                     borderRadius="lg"
                     transition="background 0.15s ease, border-color 0.15s ease"
                     onDragOver={(evento: React.DragEvent) => {
@@ -1000,7 +1000,7 @@ export function VacunacionForm({
                     role="group"
                     aria-label="Zona para adjuntar el certificado"
                   >
-                    {subiendo ? <Spinner size="md" color="brand.600" /> : <Upload size={22} color="var(--chakra-colors-ink-400)" />}
+                    {subiendo ? <Spinner size="md" color="brand.fg" /> : <Upload size={22} color="var(--chakra-colors-ink-400)" />}
                     <Text fontSize="sm" color="ink.700">
                       {subiendo ? "Subiendo certificado…" : "Arrastrá el archivo hasta acá o"}
                     </Text>
@@ -1032,11 +1032,11 @@ export function VacunacionForm({
           borderTopWidth="1px"
           borderColor="ink.200"
           gap="2"
-          bg="white"
+          bg="surface"
           justifyContent="space-between"
         >
           <Text fontSize="xs" color="ink.500" display={{ base: "none", sm: "block" }}>
-            <chakra.span color="red.600">*</chakra.span> Campo obligatorio
+            <chakra.span color="danger.fg">*</chakra.span> Campo obligatorio
           </Text>
           <Flex gap="2" w={{ base: "full", sm: "auto" }}>
             <Button

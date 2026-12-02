@@ -128,7 +128,7 @@ function TarjetaResumen({
 }) {
   return (
     <Box
-      bg="white"
+      bg="surface"
       borderWidth="1px"
       borderColor="ink.200"
       borderRadius="xl"
@@ -799,7 +799,7 @@ export function FacturacionPage() {
                 fontFamily="mono"
               />
               {erroresTimbrado.timbradoNro && (
-                <Text fontSize="xs" color="red.600" mt="1">
+                <Text fontSize="xs" color="danger.fg" mt="1">
                   {erroresTimbrado.timbradoNro}
                 </Text>
               )}
@@ -838,7 +838,7 @@ export function FacturacionPage() {
                 }}
               />
               {erroresTimbrado.timbradoFechaVencimiento && (
-                <Text fontSize="xs" color="red.600" mt="1">
+                <Text fontSize="xs" color="danger.fg" mt="1">
                   {erroresTimbrado.timbradoFechaVencimiento}
                 </Text>
               )}
@@ -864,7 +864,7 @@ export function FacturacionPage() {
                 inputMode="numeric"
               />
               {erroresTimbrado.establecimiento && (
-                <Text fontSize="xs" color="red.600" mt="1">
+                <Text fontSize="xs" color="danger.fg" mt="1">
                   {erroresTimbrado.establecimiento}
                 </Text>
               )}
@@ -890,7 +890,7 @@ export function FacturacionPage() {
                 inputMode="numeric"
               />
               {erroresTimbrado.puntoVenta && (
-                <Text fontSize="xs" color="red.600" mt="1">
+                <Text fontSize="xs" color="danger.fg" mt="1">
                   {erroresTimbrado.puntoVenta}
                 </Text>
               )}

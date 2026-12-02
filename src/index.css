@@ -120,7 +120,7 @@ select {
   border-style: solid;
   border-color: var(--chakra-colors-ink-200);
   border-radius: var(--chakra-radii-md);
-  background-color: #ffffff;
+  background-color: var(--chakra-colors-surface);
   color: var(--chakra-colors-ink-900);
   transition:
     border-color 0.15s ease,
