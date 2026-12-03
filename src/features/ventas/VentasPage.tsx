@@ -27,11 +27,13 @@ import {
   ReceiptText,
   RefreshCw,
   Search,
+  Settings,
   ShoppingCart,
   Trash2,
   X,
 } from "lucide-react";
 import { useMemo, useState } from "react";
+import { Link } from "react-router-dom";
 
 import { DataTable } from "@/components/data/DataTable";
 import { FormDialog } from "@/components/data/FormDialog";
@@ -218,6 +220,13 @@ export function VentasPage() {
   const puedeAnular = puede("facturas.anular");
   const puedeActivar = puede("facturas.emitir");
   const puedeEmitir = puede("facturas.emitir");
+  const puedeConfigurar = puede("configuracion.ver");
+
+  const sinTimbrado = siguienteNumero.data?.timbrado === null;
+  const timbradoBloqueado =
+    !siguienteNumero.isLoading &&
+    Boolean(siguienteNumero.data) &&
+    !siguienteNumero.data?.puedeEmitirFactura;
 
   const ventaAbierta = detalle.data ?? null;
   const dialogoAbierto = nuevaAbierta || ventaAbiertaId !== null;
@@ -602,6 +611,32 @@ export function VentasPage() {
           </>
         }
       />
+
+      {puedeEmitir && timbradoBloqueado && (
+        <Alert
+          status="warning"
+          rounded="md"
+          mb="5"
+          title={
+            sinTimbrado
+              ? "Todavía no cargaste tu timbrado"
+              : "Tu timbrado está vencido"
+          }
+          endElement={
+            puedeConfigurar && (
+              <Button variant="outline" size="sm" flexShrink={0} asChild>
+                <Link to="/configuracion#facturacion">
+                  <Settings size={15} /> Ir a Configuración
+                </Link>
+              </Button>
+            )
+          }
+        >
+          {sinTimbrado
+            ? "El botón «Nueva venta» se habilita cuando cargues el número de timbrado y su vigencia en Configuración → Facturación. Sin timbrado no se pueden emitir facturas fiscales."
+            : "Renová el timbrado con la DNIT y actualizá la fecha de vencimiento en Configuración → Facturación para volver a emitir facturas."}
+        </Alert>
+      )}
 
       <Grid templateColumns={{ base: "1fr", sm: "1fr 1fr", xl: "repeat(4, 1fr)" }} gap="4" mb="6">
         <TarjetaResumen
