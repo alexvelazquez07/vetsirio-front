@@ -56,8 +56,26 @@ export interface MotivoCitaAgenda {
   predeterminado: boolean;
 }
 
+/**
+ * Alta rápida de dueño y mascota desde la agenda.
+ *
+ * Permite agendar a alguien que todavía no está en el sistema sin obligar a
+ * pasar antes por la ficha de clientes. El backend crea cliente y paciente en
+ * la misma transacción que la cita.
+ */
+export interface PacienteNuevoCita {
+  nombre: string;
+  especieId: number;
+  cliente: {
+    nombres: string;
+    apellidos?: string | null;
+    whatsapp: string;
+  };
+}
+
 export interface DatosCita {
-  pacienteId: number;
+  pacienteId?: number | null;
+  nuevoPaciente?: PacienteNuevoCita | null;
   motivoCitaId: number;
   whatsapp: string | null;
   veterinarioId: number | null;
@@ -203,6 +221,9 @@ export function useCrearCita() {
       void queryClient.invalidateQueries({ queryKey: ["agenda"] });
       void queryClient.invalidateQueries({ queryKey: ["grooming"] });
       void queryClient.invalidateQueries({ queryKey: ["dashboard"] });
+      // La cita puede haber creado un cliente y una mascota nuevos.
+      void queryClient.invalidateQueries({ queryKey: ["clientes"] });
+      void queryClient.invalidateQueries({ queryKey: ["pacientes"] });
     },
   });
 }

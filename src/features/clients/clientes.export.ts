@@ -20,7 +20,7 @@ const ENCABEZADOS = [
 function filasClientes(clientes: Cliente[]): (string | number)[][] {
   return clientes.map((cliente) => [
     cliente.nombreCompleto,
-    cliente.documento,
+    cliente.tipoDocumento === "temporal" ? "Sin documento" : cliente.documento,
     cliente.email ?? "",
     cliente.telefono ?? "",
     cliente.whatsapp ?? "",
