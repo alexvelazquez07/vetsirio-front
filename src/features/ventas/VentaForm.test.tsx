@@ -88,7 +88,8 @@ describe("VentaForm", () => {
     montar();
 
     expect(screen.getByText("Ítems de la venta")).toBeInTheDocument();
-    expect(screen.getByLabelText(/^cliente/i)).toBeInTheDocument();
+    expect(screen.getByLabelText(/^cédula \/ ruc/i)).toBeInTheDocument();
+    expect(screen.getByLabelText(/^nombre del cliente/i)).toBeInTheDocument();
     expect(screen.getByRole("button", { name: /nuevo producto/i })).toBeInTheDocument();
   });
 
@@ -119,23 +120,46 @@ describe("VentaForm", () => {
   it("F2 en el campo Cliente no abre el catálogo de productos", () => {
     montar();
 
-    fireEvent.keyDown(screen.getByLabelText(/^cliente/i), { key: "F2" });
+    fireEvent.keyDown(screen.getByLabelText(/^cédula \/ ruc/i), { key: "F2" });
 
     expect(screen.queryByText("Agregar ítem a la venta")).not.toBeInTheDocument();
   });
 
-  it("filtra clientes en el mismo campo y muestra RUC — nombre al elegir", async () => {
+  it("filtra clientes y reparte documento y nombre en sus campos", async () => {
     const usuario = userEvent.setup();
     montar();
 
-    const campoCliente = screen.getByLabelText(/^cliente/i);
-    await usuario.type(campoCliente, "veterinaria");
+    const campoDocumento = screen.getByLabelText(/^cédula \/ ruc/i);
+    await usuario.type(campoDocumento, "veterinaria");
     await usuario.click(await screen.findByText("Veterinaria del Sur S.A."));
 
-    expect(screen.getByLabelText(/^cliente/i)).toHaveValue(
-      "80012345-6 — Veterinaria del Sur S.A.",
+    expect(screen.getByLabelText(/^cédula \/ ruc/i)).toHaveValue("80012345-6");
+    expect(screen.getByLabelText(/^nombre del cliente/i)).toHaveValue(
+      "Veterinaria del Sur S.A.",
     );
-    expect(screen.queryByLabelText("Nombre del cliente")).not.toBeInTheDocument();
+  });
+
+  it("sin timbrado vigente sólo ofrece emitir tickets", () => {
+    renderConChakra(
+      <VentaForm
+        onGuardar={vi.fn()}
+        datosFiscales={{
+          numero: 1,
+          timbrado: null,
+          puntoExpedicion: "001",
+          establecimiento: "001",
+          puedeEmitirFactura: false,
+          puedeEmitirTicket: true,
+        }}
+      />,
+      { conQuery: true },
+    );
+
+    expect(screen.getByRole("option", { name: "Ticket" })).toBeInTheDocument();
+    expect(screen.queryByRole("option", { name: "Factura" })).not.toBeInTheDocument();
+    expect(
+      screen.queryByRole("option", { name: "Factura crédito fiscal" }),
+    ).not.toBeInTheDocument();
   });
 
   it("no muestra 'Supera el stock' al mirar una factura ya emitida", () => {

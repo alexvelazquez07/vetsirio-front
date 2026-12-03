@@ -126,6 +126,7 @@ const ESTADOS_VENTA_FORM: Record<
 
 const ID = {
   cliente: "venta-cliente",
+  clienteNombre: "venta-cliente-nombre",
   timbrado: "venta-timbrado",
   establecimiento: "venta-establecimiento",
   puntoExpedicion: "venta-punto-expedicion",
@@ -135,7 +136,7 @@ const ID = {
   tipoCambio: "venta-tipo-cambio",
 } as const;
 
-const ORDEN_CAMPOS: (keyof typeof ID)[] = [
+const ORDEN_CAMPOS: (keyof Errores & keyof typeof ID)[] = [
   "cliente",
   "timbrado",
   "establecimiento",
@@ -360,17 +361,9 @@ function nombreCliente(cliente: Cliente | null): string {
  * Se prioriza el RUC porque es el dato que exige la factura legal; si el
  * cliente no tiene RUC se cae al documento principal (cédula o pasaporte).
  */
+/** Documento con el que se identifica al cliente en la venta. */
 function documentoDeCliente(cliente: Cliente): string {
   return cliente.ruc || cliente.documento || cliente.cedula || cliente.pasaporte || "";
-}
-
-/** "RUC — Nombre" tal como se muestra una vez elegido el cliente. */
-function etiquetaCliente(cliente: Cliente): string {
-  const documento = documentoDeCliente(cliente);
-  const nombre = nombreCliente(cliente);
-  if (!documento) return nombre;
-  if (!nombre) return documento;
-  return `${documento} — ${nombre}`;
 }
 
 /**
@@ -1121,6 +1114,9 @@ export function VentaForm({
     timbrado: string | null;
     puntoExpedicion: string;
     establecimiento: string;
+    /** Sin timbrado vigente no hay facturas, pero puede haber tickets. */
+    puedeEmitirFactura: boolean;
+    puedeEmitirTicket: boolean;
   };
 }) {
   const { puede } = useAuth();
@@ -1136,8 +1132,21 @@ export function VentaForm({
   );
   const [numero, setNumero] = useState(datosFiscales?.numero?.toString() ?? ventaInicial?.numero ?? "");
   const [tipoComprobante, setTipoComprobante] = useState<TipoComprobanteVenta>(
-    ventaInicial?.tipoComprobante ?? "factura",
+    ventaInicial?.tipoComprobante ??
+      (datosFiscales && !datosFiscales.puedeEmitirFactura ? "ticket" : "factura"),
   );
+
+  // Con timbrado vigente se ofrecen facturas y tickets; sin timbrado (o
+  // vencido) sólo tickets, y únicamente si la veterinaria habilitó emitirlos.
+  const facturaDisponible =
+    !datosFiscales ||
+    Boolean(datosFiscales.puedeEmitirFactura) ||
+    ventaInicial?.tipoComprobante === "factura" ||
+    ventaInicial?.tipoComprobante === "factura_credito_fiscal";
+  const ticketDisponible =
+    !datosFiscales ||
+    Boolean(datosFiscales.puedeEmitirTicket) ||
+    ventaInicial?.tipoComprobante === "ticket";
   const [fechaEmision, setFechaEmision] = useState(
     soloFecha(ventaInicial?.fechaEmision) || fechaHoyCalendario(),
   );
@@ -1735,154 +1744,177 @@ export function VentaForm({
 
             {/* ── Datos de la venta ───────────────────────────────────────── */}
             <Box borderWidth="1px" borderColor="ink.200" borderRadius="lg" p="4" bg="surface">
-              <Box>
+              <Grid
+                templateColumns={{
+                  base: "1fr",
+                  md: "minmax(0, 1fr) minmax(0, 1.6fr) auto",
+                }}
+                gap="2"
+                alignItems="start"
+                data-campo-cliente
+              >
                 <Campo
                   id={ID.cliente}
-                  etiqueta="Cliente"
+                  etiqueta="Cédula / RUC"
                   requerido
                   error={errores.cliente}
-                  ayuda={cliente ? undefined : "Escribí al menos 2 caracteres para filtrar."}
+                  ayuda={cliente ? undefined : "Buscá por cédula o RUC."}
                 >
-                  <Flex gap="1.5" align="flex-start" w="full" data-campo-cliente>
-                    <Box flex="1" minW="0">
-                      <Box
-                        position="relative"
-                        onBlur={(evento) => {
-                          if (!evento.currentTarget.contains(evento.relatedTarget as Node | null)) {
-                            setListaClientesAbierta(false);
-                          }
-                        }}
-                      >
-                        <InputGroup
-                          w="full"
-                          startElement={<Search size={14} />}
-                          endElement={
-                            cliente ? (
-                              <IconButton
-                                type="button"
-                                size="2xs"
-                                variant="ghost"
-                                aria-label="Quitar cliente"
-                                title="Quitar cliente"
-                                onClick={() => {
-                                  setCliente(null);
-                                  setBusquedaCliente("");
-                                  setListaClientesAbierta(false);
-                                }}
-                              >
-                                <X size={12} />
-                              </IconButton>
-                            ) : undefined
-                          }
-                        >
-                          <Input
-                            id={ID.cliente}
-                            size="sm"
-                            value={cliente ? etiquetaCliente(cliente) : busquedaCliente}
-                            onChange={(evento) => {
-                              const valor = evento.target.value;
-                              if (cliente) setCliente(null);
-                              setBusquedaCliente(valor);
-                              setListaClientesAbierta(true);
-                              setErrores((previos) => ({ ...previos, cliente: undefined }));
+                  <Box
+                    position="relative"
+                    onBlur={(evento) => {
+                      if (!evento.currentTarget.contains(evento.relatedTarget as Node | null)) {
+                        setListaClientesAbierta(false);
+                      }
+                    }}
+                  >
+                    <InputGroup
+                      w="full"
+                      startElement={<Search size={14} />}
+                      endElement={
+                        cliente ? (
+                          <IconButton
+                            type="button"
+                            size="2xs"
+                            variant="ghost"
+                            aria-label="Quitar cliente"
+                            title="Quitar cliente"
+                            onClick={() => {
+                              setCliente(null);
+                              setBusquedaCliente("");
+                              setListaClientesAbierta(false);
                             }}
-                            onFocus={() => {
-                              if (!cliente) setListaClientesAbierta(true);
-                            }}
-                            onKeyDown={(evento) => {
-                              if (evento.key === "Escape") setListaClientesAbierta(false);
-                            }}
-                            placeholder="Nombre, RUC o cédula..."
-                            readOnly={!!cliente}
-                            title={cliente ? "Quitá el cliente con la X para buscar otro" : undefined}
-                            autoComplete="off"
-                            role="combobox"
-                            aria-expanded={mostrarListaClientes}
-                            aria-controls="venta-lista-clientes"
-                            aria-autocomplete="list"
-                          />
-                        </InputGroup>
-
-                        {mostrarListaClientes && (
-                          <Box
-                            id="venta-lista-clientes"
-                            role="listbox"
-                            position="absolute"
-                            top="100%"
-                            left="0"
-                            w="full"
-                            maxW="34rem"
-                            mt="1"
-                            bg="surface"
-                            borderWidth="1px"
-                            borderColor="ink.200"
-                            borderRadius="md"
-                            boxShadow="lg"
-                            zIndex="10"
-                            maxH="200px"
-                            overflowY="auto"
                           >
-                            {clientesBusqueda.isFetching ? (
-                              <Stack gap="1.5" p="2">
-                                <Skeleton h="8" borderRadius="md" />
-                                <Skeleton h="8" borderRadius="md" />
-                              </Stack>
-                            ) : clientesBusqueda.isError ? (
-                              <Text fontSize="xs" color="danger.fg" px="3" py="2">
-                                No se pudo buscar clientes.
+                            <X size={12} />
+                          </IconButton>
+                        ) : undefined
+                      }
+                    >
+                      <Input
+                        id={ID.cliente}
+                        size="sm"
+                        value={cliente ? documentoDeCliente(cliente) : busquedaCliente}
+                        onChange={(evento) => {
+                          const valor = evento.target.value;
+                          if (cliente) setCliente(null);
+                          setBusquedaCliente(valor);
+                          setListaClientesAbierta(true);
+                          setErrores((previos) => ({ ...previos, cliente: undefined }));
+                        }}
+                        onFocus={() => {
+                          if (!cliente) setListaClientesAbierta(true);
+                        }}
+                        onKeyDown={(evento) => {
+                          if (evento.key === "Escape") setListaClientesAbierta(false);
+                        }}
+                        placeholder="Ej.: 4567890 o 80012345-6"
+                        autoComplete="off"
+                        role="combobox"
+                        aria-expanded={mostrarListaClientes}
+                        aria-controls="venta-lista-clientes"
+                        aria-autocomplete="list"
+                      />
+                    </InputGroup>
+
+                    {mostrarListaClientes && (
+                      <Box
+                        id="venta-lista-clientes"
+                        role="listbox"
+                        position="absolute"
+                        top="100%"
+                        left="0"
+                        w="22rem"
+                        maxW="90vw"
+                        mt="1"
+                        bg="surface"
+                        borderWidth="1px"
+                        borderColor="ink.200"
+                        borderRadius="md"
+                        boxShadow="lg"
+                        zIndex="10"
+                        maxH="200px"
+                        overflowY="auto"
+                      >
+                        {clientesBusqueda.isFetching ? (
+                          <Stack gap="1.5" p="2">
+                            <Skeleton h="8" borderRadius="md" />
+                            <Skeleton h="8" borderRadius="md" />
+                          </Stack>
+                        ) : clientesBusqueda.isError ? (
+                          <Text fontSize="xs" color="danger.fg" px="3" py="2">
+                            No se pudo buscar clientes.
+                          </Text>
+                        ) : !clientesBusqueda.data?.length ? (
+                          <Text fontSize="xs" color="ink.500" px="3" py="2">
+                            Sin coincidencias. Podés dar de alta un cliente.
+                          </Text>
+                        ) : (
+                          clientesBusqueda.data.map((c) => (
+                            <Box
+                              key={c.id}
+                              role="option"
+                              aria-selected={false}
+                              px="3"
+                              py="2"
+                              cursor="pointer"
+                              _hover={{ bg: "brand.subtle" }}
+                              onMouseDown={(evento: React.MouseEvent) => evento.preventDefault()}
+                              onClick={() => {
+                                setCliente(c);
+                                setBusquedaCliente("");
+                                setListaClientesAbierta(false);
+                                setErrores((previos) => ({ ...previos, cliente: undefined }));
+                              }}
+                            >
+                              <Text fontSize="sm" fontWeight="medium">
+                                {nombreCliente(c)}
                               </Text>
-                            ) : !clientesBusqueda.data?.length ? (
-                              <Text fontSize="xs" color="ink.500" px="3" py="2">
-                                Sin coincidencias. Podés dar de alta un cliente.
+                              <Text fontSize="2xs" color="ink.500" fontFamily="mono">
+                                {documentoDeCliente(c)}
                               </Text>
-                            ) : (
-                              clientesBusqueda.data.map((c) => (
-                                <Box
-                                  key={c.id}
-                                  role="option"
-                                  aria-selected={false}
-                                  px="3"
-                                  py="2"
-                                  cursor="pointer"
-                                  _hover={{ bg: "brand.subtle" }}
-                                  onMouseDown={(evento: React.MouseEvent) => evento.preventDefault()}
-                                  onClick={() => {
-                                    setCliente(c);
-                                    setBusquedaCliente("");
-                                    setListaClientesAbierta(false);
-                                    setErrores((previos) => ({ ...previos, cliente: undefined }));
-                                  }}
-                                >
-                                  <Text fontSize="sm" fontWeight="medium">
-                                    {nombreCliente(c)}
-                                  </Text>
-                                  <Text fontSize="2xs" color="ink.500" fontFamily="mono">
-                                    {documentoDeCliente(c)}
-                                  </Text>
-                                </Box>
-                              ))
-                            )}
-                          </Box>
+                            </Box>
+                          ))
                         )}
                       </Box>
-                    </Box>
-
-                    {!soloLectura && puede("clientes.crear") && (
-                      <Button
-                        type="button"
-                        variant="outline"
-                        size="sm"
-                        colorPalette="brand"
-                        flexShrink={0}
-                        onClick={() => setAltaCliente((previo) => !previo)}
-                        aria-expanded={altaCliente}
-                      >
-                        <Plus size={14} /> Nuevo
-                      </Button>
                     )}
-                  </Flex>
+                  </Box>
                 </Campo>
-              </Box>
+
+                <Campo id={ID.clienteNombre} etiqueta="Nombre del cliente">
+                  <Input
+                    id={ID.clienteNombre}
+                    size="sm"
+                    value={cliente ? nombreCliente(cliente) : ""}
+                    placeholder="Se completa al elegir el cliente"
+                    readOnly
+                    title={cliente ? nombreCliente(cliente) : undefined}
+                  />
+                </Campo>
+
+                {!soloLectura && puede("clientes.crear") && (
+                  <Field.Root>
+                    <Field.Label
+                      fontSize="xs"
+                      fontWeight="medium"
+                      mb="1"
+                      visibility="hidden"
+                      aria-hidden="true"
+                    >
+                      Acciones
+                    </Field.Label>
+                    <Button
+                      type="button"
+                      variant="outline"
+                      size="sm"
+                      colorPalette="brand"
+                      onClick={() => setAltaCliente((previo) => !previo)}
+                      aria-expanded={altaCliente}
+                    >
+                      <Plus size={14} /> Nuevo
+                    </Button>
+                  </Field.Root>
+                )}
+              </Grid>
 
               <PanelAltaRapida
                 abierto={altaCliente}
@@ -2147,15 +2179,27 @@ export function VentaForm({
                             setTipoComprobante(evento.target.value as TipoComprobanteVenta)
                           }
                         >
-                          <option value="factura">Factura</option>
-                          <option value="factura_credito_fiscal">Factura crédito fiscal</option>
+                          {facturaDisponible && (
+                            <option value="factura">Factura</option>
+                          )}
+                          {facturaDisponible && (
+                            <option value="factura_credito_fiscal">
+                              Factura crédito fiscal
+                            </option>
+                          )}
+                          {ticketDisponible && <option value="ticket">Ticket</option>}
                         </NativeSelect.Field>
                         <NativeSelect.Indicator />
                       </NativeSelect.Root>
                     </Campo>
                   </Box>
                   <Box gridColumn={{ base: "auto", md: "span 3" }}>
-                    <Campo id={ID.timbrado} etiqueta="Timbrado" requerido error={errores.timbrado}>
+                    <Campo
+                      id={ID.timbrado}
+                      etiqueta="Timbrado"
+                      requerido={tipoComprobante !== "ticket"}
+                      error={errores.timbrado}
+                    >
                       <Input
                         id={ID.timbrado}
                         size="sm"
@@ -2164,7 +2208,7 @@ export function VentaForm({
                           setTimbrado(evento.target.value.replace(/\D/g, "").slice(0, 8));
                           setErrores((previos) => ({ ...previos, timbrado: undefined }));
                         }}
-                        placeholder="12345678"
+                        placeholder={tipoComprobante === "ticket" ? "Opcional" : "12345678"}
                         inputMode="numeric"
                         fontFamily="mono"
                         readOnly={!!datosFiscales || !!ventaInicial}

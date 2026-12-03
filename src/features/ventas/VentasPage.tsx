@@ -76,6 +76,7 @@ import {
 } from "./ventas.service";
 
 const ETIQUETAS_COMPROBANTE: Record<string, string> = {
+  ticket: "Ticket",
   factura: "Factura",
   factura_credito_fiscal: "Factura crédito fiscal",
 };
@@ -222,11 +223,17 @@ export function VentasPage() {
   const puedeEmitir = puede("facturas.emitir");
   const puedeConfigurar = puede("configuracion.ver");
 
+  // Sin timbrado vigente todavía se puede vender si está habilitado «Emitir
+  // ticket sin timbrado»: el botón sólo se bloquea cuando no hay ningún
+  // comprobante posible.
+  const permiteFactura = siguienteNumero.data?.puedeEmitirFactura ?? false;
+  const permiteTicket = siguienteNumero.data?.puedeEmitirTicket ?? false;
   const sinTimbrado = siguienteNumero.data?.timbrado === null;
-  const timbradoBloqueado =
-    !siguienteNumero.isLoading &&
-    Boolean(siguienteNumero.data) &&
-    !siguienteNumero.data?.puedeEmitirFactura;
+  const datosFiscalesListos =
+    !siguienteNumero.isLoading && Boolean(siguienteNumero.data);
+  const soloTickets = datosFiscalesListos && !permiteFactura && permiteTicket;
+  const emisionBloqueada =
+    datosFiscalesListos && !permiteFactura && !permiteTicket;
 
   const ventaAbierta = detalle.data ?? null;
   const dialogoAbierto = nuevaAbierta || ventaAbiertaId !== null;
@@ -586,7 +593,9 @@ export function VentasPage() {
             </Button>
             {puedeEmitir && siguienteNumero.data && (
               <Box as="span" fontSize="xs" color="ink.500" mx="2" borderLeftWidth="1px" borderColor="ink.200" px="2">
-                <Text fontWeight="bold">Siguiente factura:</Text>{" "}
+                <Text fontWeight="bold">
+                  {permiteFactura ? "Siguiente factura:" : "Siguiente ticket:"}
+                </Text>{" "}
                 {siguienteNumero.data.numero.toString().padStart(7, "0")}
                 {siguienteNumero.data.timbrado && (
                   <>
@@ -602,7 +611,7 @@ export function VentasPage() {
             {puedeEmitir && (
               <Button
                 colorPalette="brand"
-                disabled={!siguienteNumero.data?.puedeEmitirFactura}
+                disabled={!siguienteNumero.data || (!permiteFactura && !permiteTicket)}
                 onClick={abrirNueva}
               >
                 <Plus size={16} /> Nueva venta
@@ -612,9 +621,30 @@ export function VentasPage() {
         }
       />
 
-      {puedeEmitir && timbradoBloqueado && (
+      {puedeEmitir && emisionBloqueada && (
         <Alert
           status="warning"
+          rounded="md"
+          mb="5"
+          title="No podés emitir comprobantes"
+          endElement={
+            puedeConfigurar && (
+              <Button variant="outline" size="sm" flexShrink={0} asChild>
+                <Link to="/configuracion#facturacion">
+                  <Settings size={15} /> Ir a Configuración
+                </Link>
+              </Button>
+            )
+          }
+        >
+          {siguienteNumero.data?.motivo ??
+            "Cargá el timbrado en Configuración → Facturación o habilitá «Emitir ticket sin timbrado» para poder registrar ventas."}
+        </Alert>
+      )}
+
+      {puedeEmitir && soloTickets && (
+        <Alert
+          status="info"
           rounded="md"
           mb="5"
           title={
@@ -633,8 +663,8 @@ export function VentasPage() {
           }
         >
           {sinTimbrado
-            ? "El botón «Nueva venta» se habilita cuando cargues el número de timbrado y su vigencia en Configuración → Facturación. Sin timbrado no se pueden emitir facturas fiscales."
-            : "Renová el timbrado con la DNIT y actualizá la fecha de vencimiento en Configuración → Facturación para volver a emitir facturas."}
+            ? "Mientras tanto podés registrar ventas con tickets, que no son válidos como factura fiscal. Para emitir facturas, cargá el número de timbrado y su vigencia en Configuración → Facturación."
+            : "Mientras tanto podés registrar ventas con tickets, que no son válidos como factura fiscal. Renová el timbrado con la DNIT y actualizá la fecha de vencimiento en Configuración → Facturación."}
         </Alert>
       )}
 

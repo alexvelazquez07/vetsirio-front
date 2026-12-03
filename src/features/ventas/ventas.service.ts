@@ -10,7 +10,7 @@ import type { PorcentajeIvaVenta } from "./ventas.calculo";
 
 export const VENTAS_POR_PAGINA = 5;
 
-export type TipoComprobanteVenta = "factura" | "factura_credito_fiscal";
+export type TipoComprobanteVenta = "ticket" | "factura" | "factura_credito_fiscal";
 
 export type CondicionPagoVenta = "contado" | "credito";
 export type MonedaVenta = "PYG" | "USD";
@@ -198,6 +198,7 @@ export interface DatosFiscalesVenta {
   puntoExpedicion: string;
   establecimiento: string;
   puedeEmitirFactura: boolean;
+  puedeEmitirTicket: boolean;
   timbradoVencido: boolean;
   motivo: string | null;
 }
