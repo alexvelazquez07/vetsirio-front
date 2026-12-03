@@ -13,6 +13,7 @@ import {
   Upload,
 } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
+import { useLocation } from "react-router-dom";
 
 import { CiudadInput } from "@/components/fields/CiudadInput";
 import { PageHeader, Panel } from "@/components/layout/PageHeader";
@@ -111,6 +112,7 @@ export function ConfiguracionPage() {
   const { puede } = useAuth();
   const consulta = useConfiguracion();
   const actualizar = useActualizarConfiguracion();
+  const ubicacion = useLocation();
 
   const puedeEditar = puede("configuracion.editar");
 
@@ -177,6 +179,15 @@ export function ConfiguracionPage() {
     },
     [],
   );
+
+  // Los enlaces externos pueden apuntar a una sección puntual (por ejemplo,
+  // Ventas → Configuración → Facturación) mediante el hash de la URL.
+  useEffect(() => {
+    if (consulta.isLoading) return;
+    const id = ubicacion.hash.replace("#", "");
+    if (!id) return;
+    document.getElementById(id)?.scrollIntoView({ block: "start" });
+  }, [consulta.isLoading, ubicacion.hash]);
 
   // Avisa antes de cerrar la pestaña si hay cambios sin guardar.
   useEffect(() => {
