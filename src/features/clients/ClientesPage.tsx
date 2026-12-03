@@ -60,6 +60,22 @@ import {
 import { ClienteForm, type ClienteFormValues } from "./ClienteForm";
 import type { Cliente } from "@/types/dominio";
 
+/**
+ * Los clientes dados de alta desde la agenda no tienen documento: guardan un
+ * identificador provisional. Mostrarlo como "Cédula TMP…" confundiría a
+ * recepción, así que en el listado se muestra que falta completarlo.
+ */
+function documentoCliente(cliente: Cliente): string {
+  if (cliente.tipoDocumento === "temporal") return "Sin documento";
+  const etiqueta =
+    cliente.tipoDocumento === "ruc"
+      ? "RUC"
+      : cliente.tipoDocumento === "pasaporte"
+        ? "Pasaporte"
+        : "Cédula";
+  return `${etiqueta} ${cliente.documento}`;
+}
+
 export function ClientesPage() {
   const { puede } = useAuth();
 
@@ -205,8 +221,7 @@ export function ClientesPage() {
               color="ink.500"
               fontVariantNumeric="tabular-nums"
             >
-              {row.original.tipoDocumento === "ruc" ? "RUC" : "Cédula"}{" "}
-              {row.original.documento}
+              {documentoCliente(row.original)}
             </chakra.span>
           </Box>
         ),
@@ -570,8 +585,7 @@ export function ClientesPage() {
                             mt="1"
                             fontVariantNumeric="tabular-nums"
                           >
-                            {cliente.tipoDocumento === "ruc" ? "RUC" : "Cédula"}{" "}
-                            {cliente.documento}
+                            {documentoCliente(cliente)}
                           </Text>
                         </Box>
                         <Badge
