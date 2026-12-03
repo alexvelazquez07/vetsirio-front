@@ -1121,6 +1121,9 @@ export function VentaForm({
     timbrado: string | null;
     puntoExpedicion: string;
     establecimiento: string;
+    /** Sin timbrado vigente no hay facturas, pero puede haber tickets. */
+    puedeEmitirFactura: boolean;
+    puedeEmitirTicket: boolean;
   };
 }) {
   const { puede } = useAuth();
@@ -1136,8 +1139,21 @@ export function VentaForm({
   );
   const [numero, setNumero] = useState(datosFiscales?.numero?.toString() ?? ventaInicial?.numero ?? "");
   const [tipoComprobante, setTipoComprobante] = useState<TipoComprobanteVenta>(
-    ventaInicial?.tipoComprobante ?? "factura",
+    ventaInicial?.tipoComprobante ??
+      (datosFiscales && !datosFiscales.puedeEmitirFactura ? "ticket" : "factura"),
   );
+
+  // Con timbrado vigente se ofrecen facturas y tickets; sin timbrado (o
+  // vencido) sólo tickets, y únicamente si la veterinaria habilitó emitirlos.
+  const facturaDisponible =
+    !datosFiscales ||
+    Boolean(datosFiscales.puedeEmitirFactura) ||
+    ventaInicial?.tipoComprobante === "factura" ||
+    ventaInicial?.tipoComprobante === "factura_credito_fiscal";
+  const ticketDisponible =
+    !datosFiscales ||
+    Boolean(datosFiscales.puedeEmitirTicket) ||
+    ventaInicial?.tipoComprobante === "ticket";
   const [fechaEmision, setFechaEmision] = useState(
     soloFecha(ventaInicial?.fechaEmision) || fechaHoyCalendario(),
   );
@@ -2147,15 +2163,27 @@ export function VentaForm({
                             setTipoComprobante(evento.target.value as TipoComprobanteVenta)
                           }
                         >
-                          <option value="factura">Factura</option>
-                          <option value="factura_credito_fiscal">Factura crédito fiscal</option>
+                          {facturaDisponible && (
+                            <option value="factura">Factura</option>
+                          )}
+                          {facturaDisponible && (
+                            <option value="factura_credito_fiscal">
+                              Factura crédito fiscal
+                            </option>
+                          )}
+                          {ticketDisponible && <option value="ticket">Ticket</option>}
                         </NativeSelect.Field>
                         <NativeSelect.Indicator />
                       </NativeSelect.Root>
                     </Campo>
                   </Box>
                   <Box gridColumn={{ base: "auto", md: "span 3" }}>
-                    <Campo id={ID.timbrado} etiqueta="Timbrado" requerido error={errores.timbrado}>
+                    <Campo
+                      id={ID.timbrado}
+                      etiqueta="Timbrado"
+                      requerido={tipoComprobante !== "ticket"}
+                      error={errores.timbrado}
+                    >
                       <Input
                         id={ID.timbrado}
                         size="sm"
@@ -2164,7 +2192,7 @@ export function VentaForm({
                           setTimbrado(evento.target.value.replace(/\D/g, "").slice(0, 8));
                           setErrores((previos) => ({ ...previos, timbrado: undefined }));
                         }}
-                        placeholder="12345678"
+                        placeholder={tipoComprobante === "ticket" ? "Opcional" : "12345678"}
                         inputMode="numeric"
                         fontFamily="mono"
                         readOnly={!!datosFiscales || !!ventaInicial}

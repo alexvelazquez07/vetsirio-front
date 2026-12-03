@@ -138,6 +138,29 @@ describe("VentaForm", () => {
     expect(screen.queryByLabelText("Nombre del cliente")).not.toBeInTheDocument();
   });
 
+  it("sin timbrado vigente sólo ofrece emitir tickets", () => {
+    renderConChakra(
+      <VentaForm
+        onGuardar={vi.fn()}
+        datosFiscales={{
+          numero: 1,
+          timbrado: null,
+          puntoExpedicion: "001",
+          establecimiento: "001",
+          puedeEmitirFactura: false,
+          puedeEmitirTicket: true,
+        }}
+      />,
+      { conQuery: true },
+    );
+
+    expect(screen.getByRole("option", { name: "Ticket" })).toBeInTheDocument();
+    expect(screen.queryByRole("option", { name: "Factura" })).not.toBeInTheDocument();
+    expect(
+      screen.queryByRole("option", { name: "Factura crédito fiscal" }),
+    ).not.toBeInTheDocument();
+  });
+
   it("no muestra 'Supera el stock' al mirar una factura ya emitida", () => {
     const venta = {
       id: 99,
