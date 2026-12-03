@@ -182,7 +182,11 @@ export interface Cliente {
    * cédula > RUC > pasaporte. Es el que muestran los listados.
    */
   documento: string;
-  tipoDocumento: "cedula" | "ruc" | "pasaporte";
+  /**
+   * `temporal` es el cliente que se creó desde la agenda sin documento. Su
+   * `documento` es un identificador provisional hasta que complete la ficha.
+   */
+  tipoDocumento: "cedula" | "ruc" | "pasaporte" | "temporal";
   /**
    * Documentos de identificación, en campos separados.
    *

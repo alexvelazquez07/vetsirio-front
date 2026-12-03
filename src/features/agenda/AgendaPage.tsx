@@ -27,6 +27,7 @@ import {
   Search,
   Stethoscope,
   Trash2,
+  UserPlus,
   X,
 } from "lucide-react";
 import { useMemo, useState } from "react";
@@ -44,6 +45,7 @@ import { toaster } from "@/components/ui/toaster";
 import { PageHeader, Panel } from "@/components/layout/PageHeader";
 import { useAuth } from "@/features/auth/auth.store";
 import { mensajeDeError } from "@/features/clients/clients.service";
+import { useEspeciesPaciente } from "@/features/patients/patients.service";
 import { formatHora } from "@/lib/formato";
 import {
   useActualizarCita,
@@ -65,6 +67,7 @@ import type {
   EstadoCita,
   MotivoCitaAgenda,
   PacienteAgenda,
+  PacienteNuevoCita,
   VeterinarioAgenda,
 } from "./agenda.service";
 
@@ -1173,9 +1176,15 @@ function FormularioCita({
   const [notas, setNotas] = useState(cita?.notas ?? "");
   const [errorValidacion, setErrorValidacion] = useState("");
   const [busquedaActiva, setBusquedaActiva] = useState(false);
+  const [modoNuevo, setModoNuevo] = useState(false);
+  const [duenioNombres, setDuenioNombres] = useState("");
+  const [duenioApellidos, setDuenioApellidos] = useState("");
+  const [nombreMascota, setNombreMascota] = useState("");
+  const [especieId, setEspecieId] = useState("");
+  const especies = useEspeciesPaciente();
   const pacientes = useBuscarPacientesAgenda(
     terminoPaciente,
-    buscandoPaciente && busquedaActiva,
+    buscandoPaciente && busquedaActiva && !modoNuevo,
   );
   const esperandoBusqueda =
     busquedaPaciente.trim().length >= 2 &&
@@ -1214,8 +1223,30 @@ function FormularioCita({
     return createListCollection({ items });
   }, [motivos, cita?.motivoCitaId]);
 
+  const collectionEspecies = useMemo(
+    () =>
+      createListCollection({
+        items: (especies.data ?? []).map((especie) => ({
+          label: especie.nombre,
+          value: String(especie.id),
+        })),
+      }),
+    [especies.data],
+  );
+
+  // La especie es obligatoria en la ficha del paciente. Se preselecciona la
+  // más común para que agendar a un perro no exija un clic de más.
+  const especiePredeterminada = useMemo(() => {
+    const lista = especies.data ?? [];
+    const predeterminada =
+      lista.find((especie) => especie.nombre === "Perro") ?? lista[0];
+    return predeterminada ? String(predeterminada.id) : "";
+  }, [especies.data]);
+  const especieSeleccionada = especieId || especiePredeterminada;
+
   function seleccionarPaciente(seleccionado: PacienteAgenda) {
     setPaciente(seleccionado);
+    setModoNuevo(false);
     setWhatsapp(
       seleccionado.cliente?.whatsapp ?? seleccionado.cliente?.telefono ?? "",
     );
@@ -1226,9 +1257,28 @@ function FormularioCita({
 
   async function enviar(event: React.FormEvent<HTMLFormElement>) {
     event.preventDefault();
-    if (!paciente) {
+
+    if (!paciente && !modoNuevo) {
       setErrorValidacion("Buscá y seleccioná un paciente.");
       return;
+    }
+    if (!paciente && modoNuevo) {
+      if (duenioNombres.trim().length < 2) {
+        setErrorValidacion("Ingresá el nombre del dueño.");
+        return;
+      }
+      if (!nombreMascota.trim()) {
+        setErrorValidacion("Ingresá el nombre de la mascota.");
+        return;
+      }
+      if (!especieSeleccionada) {
+        setErrorValidacion("Seleccioná la especie de la mascota.");
+        return;
+      }
+      if (whatsapp.trim().length < 6) {
+        setErrorValidacion("Ingresá el WhatsApp del contacto.");
+        return;
+      }
     }
     if (!motivoCitaId) {
       setErrorValidacion("Seleccioná un motivo para la cita.");
@@ -1244,24 +1294,64 @@ function FormularioCita({
       new Date(inicio).getTime() + Number(duracion) * 60_000,
     ).toISOString();
     setErrorValidacion("");
-    await alGuardar({
-      pacienteId: paciente.id,
+
+    const base: DatosCita = {
       motivoCitaId: Number(motivoCitaId),
       whatsapp: whatsapp.trim() || null,
       veterinarioId: veterinarioId ? Number(veterinarioId) : null,
       fechaInicio: inicio,
       fechaFin: fin,
       notas: notas.trim() || null,
-    });
+    };
+
+    if (paciente) {
+      await alGuardar({ ...base, pacienteId: paciente.id });
+      return;
+    }
+
+    const nuevoPaciente: PacienteNuevoCita = {
+      nombre: nombreMascota.trim(),
+      especieId: Number(especieSeleccionada),
+      cliente: {
+        nombres: duenioNombres.trim(),
+        apellidos: duenioApellidos.trim() || null,
+        whatsapp: whatsapp.trim(),
+      },
+    };
+    await alGuardar({ ...base, nuevoPaciente });
   }
 
   return (
     <chakra.form id="agenda-cita-form" onSubmit={enviar}>
       <Flex direction="column" gap="4">
         <Box>
-          <Text fontSize="sm" fontWeight="semibold" mb="1.5">
-            Paciente <chakra.span color="danger.fg">*</chakra.span>
-          </Text>
+          <Flex align="center" justify="space-between" gap="2" mb="1.5">
+            <Text fontSize="sm" fontWeight="semibold">
+              {modoNuevo && !paciente ? "Cliente y mascota nuevos" : "Paciente"}
+              <chakra.span color="danger.fg"> *</chakra.span>
+            </Text>
+            {!paciente && (
+              <Button
+                size="xs"
+                variant="ghost"
+                colorPalette="brand"
+                onClick={() => {
+                  setModoNuevo((actual) => !actual);
+                  setBusquedaActiva(false);
+                  setErrorValidacion("");
+                }}
+              >
+                {modoNuevo ? (
+                  "Buscar paciente existente"
+                ) : (
+                  <>
+                    <UserPlus size={14} />
+                    Cliente nuevo
+                  </>
+                )}
+              </Button>
+            )}
+          </Flex>
           {paciente ? (
             <Flex
               align="center"
@@ -1305,6 +1395,95 @@ function FormularioCita({
                 <X size={15} />
               </Button>
             </Flex>
+          ) : modoNuevo ? (
+            <Box
+              borderWidth="1px"
+              borderColor="ink.200"
+              borderRadius="md"
+              bg="surface"
+              p="3"
+            >
+              <Grid templateColumns={{ base: "1fr", sm: "1fr 1fr" }} gap="3">
+                <CampoFormulario etiqueta="Nombre del dueño" requerido>
+                  <Input
+                    value={duenioNombres}
+                    onChange={(event) => setDuenioNombres(event.target.value)}
+                    placeholder="Ej. María González"
+                    maxLength={150}
+                    autoComplete="name"
+                    bg="surface"
+                    borderColor="ink.200"
+                    size="sm"
+                  />
+                </CampoFormulario>
+                <CampoFormulario etiqueta="Apellido del dueño">
+                  <Input
+                    value={duenioApellidos}
+                    onChange={(event) => setDuenioApellidos(event.target.value)}
+                    placeholder="Opcional"
+                    maxLength={150}
+                    bg="surface"
+                    borderColor="ink.200"
+                    size="sm"
+                  />
+                </CampoFormulario>
+                <CampoFormulario etiqueta="Nombre de la mascota" requerido>
+                  <Input
+                    value={nombreMascota}
+                    onChange={(event) => setNombreMascota(event.target.value)}
+                    placeholder="Ej. Luna"
+                    maxLength={120}
+                    bg="surface"
+                    borderColor="ink.200"
+                    size="sm"
+                  />
+                </CampoFormulario>
+                <CampoFormulario etiqueta="Especie" requerido>
+                  <Select.Root
+                    collection={collectionEspecies}
+                    value={[especieSeleccionada]}
+                    onValueChange={(e) => setEspecieId(e.value[0] ?? "")}
+                    disabled={especies.isPending || especies.isError}
+                    size="sm"
+                  >
+                    <Select.Trigger bg="surface" borderColor="ink.200">
+                      <Select.ValueText
+                        placeholder={
+                          especies.isPending
+                            ? "Cargando especies…"
+                            : "Seleccioná la especie"
+                        }
+                      />
+                    </Select.Trigger>
+                    <Select.Content>
+                      {(especies.data ?? []).map((especie) => (
+                        <Select.Item
+                          key={especie.id}
+                          item={{
+                            label: especie.nombre,
+                            value: String(especie.id),
+                          }}
+                        >
+                          {especie.nombre}
+                        </Select.Item>
+                      ))}
+                    </Select.Content>
+                  </Select.Root>
+                </CampoFormulario>
+              </Grid>
+              <Text fontSize="xs" color="ink.500" mt="3">
+                Se creará la ficha del cliente y de la mascota junto con la
+                cita. Si el dueño ya está registrado, buscalo arriba para no
+                duplicarlo. El documento se puede completar después desde
+                Clientes.
+              </Text>
+              {especies.isError && (
+                <Text fontSize="xs" color="danger.fg" mt="2" role="alert">
+                  No se pudieron cargar las especies:{" "}
+                  {mensajeDeError(especies.error)}
+                </Text>
+              )}
+            </Box>
           ) : (
             <Box position="relative">
               <Flex
@@ -1396,9 +1575,25 @@ function FormularioCita({
                       </Button>
                     ))
                   ) : (
-                    <Text fontSize="sm" color="ink.500" p="3">
-                      No encontramos pacientes con ese nombre.
-                    </Text>
+                    <Box p="3">
+                      <Text fontSize="sm" color="ink.500">
+                        No encontramos pacientes con ese nombre.
+                      </Text>
+                      <Button
+                        size="xs"
+                        variant="ghost"
+                        colorPalette="brand"
+                        mt="1.5"
+                        onClick={() => {
+                          setModoNuevo(true);
+                          setBusquedaActiva(false);
+                          setErrorValidacion("");
+                        }}
+                      >
+                        <UserPlus size={14} />
+                        Registrar cliente nuevo
+                      </Button>
+                    </Box>
                   )}
                 </Box>
               )}
@@ -1406,14 +1601,15 @@ function FormularioCita({
           )}
         </Box>
 
-        <CampoFormulario etiqueta="WhatsApp del contacto">
+        <CampoFormulario etiqueta="WhatsApp del contacto" requerido={modoNuevo}>
           <Input
             type="tel"
             value={whatsapp}
             onChange={(event) => setWhatsapp(event.target.value)}
-            placeholder="Número de WhatsApp"
+            placeholder="Ej. 0981123456"
             maxLength={30}
             autoComplete="tel"
+            required={modoNuevo}
             bg="surface"
             borderColor="ink.200"
             size="sm"
