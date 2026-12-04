@@ -292,7 +292,6 @@ function DetalleCompraDialog({
     >
       <DialogContent
         maxW="60rem"
-        maxH="calc(100dvh - 3rem)"
         borderRadius="xl"
         overflow="hidden"
         p="0"

@@ -1956,7 +1956,7 @@ function AdministrarMotivosDialog({
         >
           <X size={18} />
         </chakra.button>
-        <DialogBody p={{ base: "4", md: "5" }} maxH="70dvh" overflowY="auto">
+        <DialogBody p={{ base: "4", md: "5" }}>
           <Flex
             align={{ base: "stretch", sm: "center" }}
             justify="space-between"
@@ -2215,7 +2215,6 @@ function DetalleCita({
     >
       <DialogContent
         maxW="30rem"
-        maxH="calc(100dvh - 2rem)"
         borderRadius="xl"
         p="0"
         overflow="hidden"

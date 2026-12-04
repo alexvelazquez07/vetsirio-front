@@ -402,7 +402,6 @@ export function ConsultaForm({
     >
       <DialogContent
         maxW="64rem"
-        maxH="calc(100dvh - 2rem)"
         borderRadius="lg"
         overflow="hidden"
         p="0"

@@ -532,7 +532,7 @@ export function VacunacionesPage() {
         }}
         size="cover"
       >
-        <DialogContent maxW="46rem" maxH="calc(100dvh - 2rem)" p="0" overflow="hidden" display="flex" flexDirection="column">
+        <DialogContent maxW="46rem" p="0" overflow="hidden" display="flex" flexDirection="column">
           <DialogHeader
             px={{ base: "4", md: "6" }}
             py="5"
