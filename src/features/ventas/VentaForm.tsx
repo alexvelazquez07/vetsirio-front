@@ -2522,7 +2522,7 @@ export function VentaForm({
           gap="3"
           position={{ xl: "sticky" }}
           top={{ xl: "0" }}
-          maxH={{ xl: "calc(100dvh - 8rem)" }}
+          maxH={{ xl: "calc(var(--vetsirio-vh, 100dvh) - 8rem)" }}
           overflowY={{ xl: "auto" }}
         >
           <Box bg="brand.900" color="white" borderRadius="lg" p="3.5">

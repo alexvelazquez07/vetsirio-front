@@ -359,7 +359,6 @@ export function ConsultasPage() {
       >
         <DialogContent
           maxW="52rem"
-          maxH="calc(100dvh - 2rem)"
           p="0"
           overflow="hidden"
           display="flex"

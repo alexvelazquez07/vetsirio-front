@@ -17,6 +17,14 @@
   font-size: 16px;
   -webkit-text-size-adjust: 100%;
   text-size-adjust: 100%;
+
+  /*
+   * Alto visible real. `useAltoVisible` las actualiza desde visualViewport
+   * cuando aparece el teclado en pantalla; los diálogos usan el valor con
+   * `100dvh` como respaldo si el navegador no expone la API.
+   */
+  --vetsirio-vh: 100dvh;
+  --vetsirio-vt: 0px;
 }
 
 *,
@@ -96,6 +104,28 @@ input[type="number"] {
   body {
     overflow-x: hidden;
   }
+
+  /*
+   * iOS hace zoom automático al enfocar un campo con tipografía menor a 16px.
+   * Ese zoom descoloca el diálogo y deja el botón de guardar fuera de la
+   * pantalla. Forzar 16px en los controles evita el zoom sin tocar la escala
+   * general de la interfaz.
+   */
+  input,
+  textarea,
+  select {
+    font-size: 16px !important;
+  }
+}
+
+/*
+ * Al enfocar un campo, el navegador lo trae a la vista. El margen evita que
+ * quede pegado al borde o debajo de una barra fija.
+ */
+input,
+textarea,
+select {
+  scroll-margin-block: 6rem;
 }
 
 /* ==========================================================================

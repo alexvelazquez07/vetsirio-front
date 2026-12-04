@@ -40,6 +40,7 @@ import {
   SoloVisitantes,
 } from "@/routes/AppRoutes";
 import { system } from "@/theme/system";
+import { useAltoVisible } from "@/lib/viewport";
 
 const queryClient = new QueryClient({
   defaultOptions: {
@@ -82,6 +83,8 @@ function Inicio() {
 }
 
 export default function App() {
+  useAltoVisible();
+
   return (
     <ChakraProvider value={system}>
       <QueryClientProvider client={queryClient}>

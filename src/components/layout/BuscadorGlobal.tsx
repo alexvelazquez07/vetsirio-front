@@ -170,8 +170,7 @@ export function BuscadorGlobal({ abierto, onCerrar }: Props) {
         if (!open) cerrar();
       }}
       placement="center"
-      size="lg"
-      scrollBehavior="inside">
+      size="lg">
       <DialogContent
         p="0"
         gap="0"
@@ -179,15 +178,18 @@ export function BuscadorGlobal({ abierto, onCerrar }: Props) {
         bg="surface"
         borderColor="ink.200"
         boxShadow="0 32px 80px -24px rgb(19 28 41 / 0.45)"
-        borderRadius={{ base: "none", md: "2xl" }}
+        borderRadius={{ base: "lg", md: "2xl" }}
         maxW="none"
+        maxH="100%"
         w={{
-          base: "100vw",
+          base: "100%",
           md: pacienteId ? "min(97vw, 96rem)" : "min(96vw, 54rem)",
         }}
         h={{
-          base: "100dvh",
-          md: pacienteId ? "min(94dvh, 62rem)" : "min(82dvh, 40rem)",
+          base: "100%",
+          md: pacienteId
+            ? "min(calc(var(--vetsirio-vh, 100dvh) - 2rem), 62rem)"
+            : "min(calc(var(--vetsirio-vh, 100dvh) - 4rem), 40rem)",
         }}
         transition="width 0.22s ease, height 0.22s ease"
         animation="vetsirio-entrada 200ms cubic-bezier(0.16, 1, 0.3, 1)">

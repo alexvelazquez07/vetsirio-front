@@ -271,10 +271,18 @@ export function DataTable<TData>({
                           <Flex
                             key={celda.id}
                             justify="flex-end"
+                            wrap="wrap"
+                            gap="2"
                             mt="2"
                             pt="2.5"
                             borderTopWidth="1px"
                             borderColor="ink.100"
+                            css={{
+                              "& button, & a": {
+                                minHeight: "2.5rem",
+                                minWidth: "2.5rem",
+                              },
+                            }}
                           >
                             {contenido}
                           </Flex>
