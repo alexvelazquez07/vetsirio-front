@@ -878,7 +878,6 @@ function DialogoFinalizar({
     >
       <DialogContent
         maxW="42rem"
-        maxH="calc(100dvh - 2rem)"
         p="0"
         overflow="hidden"
         display="flex"
@@ -1464,8 +1463,7 @@ export function GroomingPage() {
       >
         <DialogContent
           maxW="46rem"
-          maxH="calc(100dvh - 2rem)"
-          p="0"
+            p="0"
           overflow="hidden"
           display="flex"
           flexDirection="column"

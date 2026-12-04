@@ -99,12 +99,11 @@ export function FormDialog({
       onOpenChange={(detalle) => {
         if (!detalle.open) cerrarNoGuardando();
       }}
-      size="cover"
+      placement="center"
       motionPreset="slide-in-bottom"
     >
       <DialogContent
         maxW={ANCHOS[ancho]}
-        maxH="calc(100dvh - 3rem)"
         borderRadius="lg"
         boxShadow="xl"
         p="0"
@@ -114,11 +113,10 @@ export function FormDialog({
         flexDirection="column"
       >
         <DialogHeader
-          flexShrink={0}
-          px="6"
-          pt="5"
+          px={{ base: "4", md: "6" }}
+          pt={{ base: "4", md: "5" }}
           pb="4"
-          pr="14"
+          pr={{ base: "14", md: "16" }}
           bg="brand.800"
           borderBottomWidth="1px"
           borderColor="brand.900"
@@ -149,14 +147,14 @@ export function FormDialog({
           onClick={cerrarNoGuardando}
           disabled={bloquearCierre || guardando}
           position="absolute"
-          top="3"
-          right="3"
+          top="2.5"
+          right="2.5"
           zIndex="1"
           display="flex"
           alignItems="center"
           justifyContent="center"
-          w="9"
-          h="9"
+          w="10"
+          h="10"
           p="0"
           borderRadius="full"
           color="white"
@@ -173,14 +171,14 @@ export function FormDialog({
           <X size={18} />
         </chakra.button>
 
-        <DialogBody px="6" py="5" overflowY="auto" flex="1" minH="0">
+        <DialogBody px={{ base: "4", md: "6" }} py={{ base: "4", md: "5" }}>
           {children}
         </DialogBody>
 
         <DialogFooter
-          flexShrink={0}
-          px="6"
-          py="4"
+          px={{ base: "4", md: "6" }}
+          pt="4"
+          pb="max(1rem, env(safe-area-inset-bottom))"
           borderTopWidth="1px"
           borderColor="ink.200"
           gap="2"

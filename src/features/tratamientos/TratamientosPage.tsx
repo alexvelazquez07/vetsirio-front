@@ -661,7 +661,6 @@ export function TratamientosPage() {
       >
         <DialogContent
           maxW="46rem"
-          maxH="calc(100dvh - 2rem)"
           p="0"
           overflow="hidden"
           display="flex"

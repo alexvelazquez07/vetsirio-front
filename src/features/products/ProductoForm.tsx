@@ -2038,12 +2038,7 @@ export function ProductoForm({
             </Text>
           </DialogHeader>
 
-          <DialogBody
-            px="6"
-            py="5"
-            maxH="calc(100dvh - 15rem)"
-            overflowY="auto"
-          >
+          <DialogBody px="6" py="5">
             <ProveedorForm
               onGuardar={guardarProveedorRapido}
               formId={ID_PROVEEDOR_RAPIDO}
