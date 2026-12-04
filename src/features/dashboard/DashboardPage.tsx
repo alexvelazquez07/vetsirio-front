@@ -6,7 +6,6 @@ import {
   Grid,
   Heading,
   Skeleton,
-  Stat,
   Text,
 } from "@chakra-ui/react";
 import {
@@ -14,13 +13,14 @@ import {
   ArrowRight,
   Banknote,
   CalendarDays,
+  CheckCircle2,
   PackageSearch,
   ReceiptText,
   RefreshCw,
 } from "lucide-react";
 import type { LucideIcon } from "lucide-react";
 import { Link } from "react-router-dom";
-import { useState } from "react";
+import { useEffect, useRef, useState, type CSSProperties } from "react";
 
 import { ListaDesplazable } from "@/components/data/ListaDesplazable";
 import { PageHeader, Panel, PanelHeader } from "@/components/layout/PageHeader";
@@ -53,12 +53,89 @@ import {
   type VentasPanel,
 } from "./dashboard.service";
 
+type DatosPanel = NonNullable<ReturnType<typeof usePanelDashboard>["data"]>;
+
+/** El negocio opera en Paraguay: "hoy" se mide con su calendario, no con el UTC. */
+const ZONA_HORARIA = "America/Asuncion";
+
+/* ───────────────────────────────── Animaciones ───────────────────────────────── */
+
+const CSS_DASHBOARD = `
+@keyframes vs-db-entrada {
+  from { opacity: 0; transform: translateY(12px); }
+  to   { opacity: 1; transform: translateY(0); }
+}
+@keyframes vs-db-latir {
+  0%   { box-shadow: 0 0 0 0 var(--vs-db-halo, rgba(34,197,94,.45)); }
+  70%  { box-shadow: 0 0 0 7px transparent; }
+  100% { box-shadow: 0 0 0 0 transparent; }
+}
+@keyframes vs-db-ancho {
+  from { transform: scaleX(0); }
+  to   { transform: scaleX(1); }
+}
+@media (prefers-reduced-motion: reduce) {
+  .vs-db-anim { animation: none !important; transition: none !important; }
+}
+`;
+
+/** Entrada escalonada: cada bloque aparece un poco después del anterior. */
+function entrada(indice = 0): CSSProperties {
+  return {
+    animation: `vs-db-entrada 480ms cubic-bezier(0.22, 1, 0.36, 1) ${indice * 70}ms both`,
+  };
+}
+
+/** Número que sube suavemente hasta su valor, en vez de cambiar de golpe. */
+function NumeroAnimado({
+  valor,
+  formato,
+}: {
+  valor: number;
+  formato: (numero: number) => string;
+}) {
+  const [mostrado, setMostrado] = useState(0);
+  const previo = useRef(0);
+
+  useEffect(() => {
+    const reducir =
+      typeof window !== "undefined" &&
+      window.matchMedia?.("(prefers-reduced-motion: reduce)").matches;
+    if (reducir) {
+      previo.current = valor;
+      setMostrado(valor);
+      return;
+    }
+
+    const desde = previo.current;
+    const inicio = performance.now();
+    const duracionMs = 700;
+    let cuadro = 0;
+
+    const paso = (ahora: number) => {
+      const avance = Math.min(1, (ahora - inicio) / duracionMs);
+      const suave = 1 - Math.pow(1 - avance, 3);
+      const actual = desde + (valor - desde) * suave;
+      previo.current = actual;
+      setMostrado(actual);
+      if (avance < 1) cuadro = requestAnimationFrame(paso);
+    };
+
+    cuadro = requestAnimationFrame(paso);
+    return () => cancelAnimationFrame(cuadro);
+  }, [valor]);
+
+  return <>{formato(Math.round(mostrado))}</>;
+}
+
+/* ───────────────────────────────────── Página ───────────────────────────────────── */
+
 /**
  * Pantalla de inicio.
  *
  * Muestra lo que cambia el trabajo del día: agenda, caja, últimas facturas y
- * alertas de inventario. No repite el menú lateral ni ofrece accesos rápidos a
- * módulos que ya están a un clic en la barra de navegación.
+ * alertas de inventario. Arriba, una franja resume lo que requiere atención;
+ * cada indicador lleva al módulo correspondiente.
  */
 export function DashboardPage() {
   const { usuario, veterinaria, estadoSuscripcion, puede } = useAuth();
@@ -90,8 +167,22 @@ export function DashboardPage() {
     !mostrarTrial,
   );
 
+  const resumenHoy = datos?.ventas
+    ? resumenVentasHoy(datos.ventas, timestampActual)
+    : null;
+
+  // `CajaPanel` es una unión: moneda, esperado, ingresos… sólo existen cuando la
+  // caja está abierta. Se estrecha una vez acá y se usan valores simples en los
+  // closures, donde TypeScript pierde el estrechamiento.
+  const caja = datos?.caja ?? null;
+  const cajaAbierta = caja && caja.abierta ? caja : null;
+  const monedaCaja = cajaAbierta ? cajaAbierta.moneda : "PYG";
+  const esperadoCaja = cajaAbierta ? aNumero(cajaAbierta.esperado) : 0;
+
   return (
     <Box>
+      <style>{CSS_DASHBOARD}</style>
+
       <PageHeader
         titulo={`${saludo}, ${usuario?.nombre ?? ""}`}
         descripcion={
@@ -125,6 +216,9 @@ export function DashboardPage() {
         </Panel>
       )}
 
+      {/* ── Qué requiere atención ─────────────────────────────────────── */}
+      {datos && <FranjaAtencion avisos={construirAvisos(datos)} />}
+
       {/* ── Indicadores del día ───────────────────────────────────────── */}
       <Grid
         templateColumns={{ base: "1fr", sm: "1fr 1fr", xl: "repeat(4, 1fr)" }}
@@ -135,39 +229,51 @@ export function DashboardPage() {
           <EsqueletoIndicadores />
         ) : (
           <>
-            {datos?.ventas && (
+            {datos?.ventas && resumenHoy && (
               <TarjetaIndicador
+                indice={0}
+                to="/ventas"
                 icono={ReceiptText}
                 etiqueta="Ventas de hoy"
-                valor={valorVentasHoy(datos.ventas)}
-                detalle={detalleVentasHoy(datos.ventas)}
+                valor={{
+                  numero: resumenHoy.principal.total,
+                  formato: (numero) => monto(resumenHoy.principal.moneda, numero),
+                }}
+                detalle={detalleVentasHoy(resumenHoy)}
                 color="success"
               />
             )}
 
-            {datos?.caja && (
+            {caja && (
               <TarjetaIndicador
+                indice={1}
+                to="/caja"
                 icono={Banknote}
                 etiqueta="Caja"
                 valor={
-                  datos.caja.abierta
-                    ? monto(datos.caja.moneda, datos.caja.esperado)
+                  cajaAbierta
+                    ? {
+                        numero: esperadoCaja,
+                        formato: (numero) => monto(monedaCaja, numero),
+                      }
                     : "Cerrada"
                 }
                 detalle={
-                  datos.caja.abierta
+                  cajaAbierta
                     ? "Saldo esperado en efectivo"
                     : "Sin caja abierta"
                 }
-                color={datos.caja.abierta ? "success" : "warning"}
+                color={cajaAbierta ? "success" : "warning"}
               />
             )}
 
             {datos?.citas && (
               <TarjetaIndicador
+                indice={2}
+                to="/agenda"
                 icono={CalendarDays}
                 etiqueta="Agenda de hoy"
-                valor={String(datos.citas.total)}
+                valor={{ numero: datos.citas.total, formato: String }}
                 detalle={
                   datos.citas.total === 0
                     ? "Sin citas para hoy"
@@ -179,9 +285,11 @@ export function DashboardPage() {
 
             {datos?.inventario && (
               <TarjetaIndicador
+                indice={3}
+                to="/productos"
                 icono={PackageSearch}
                 etiqueta="Por vencer"
-                valor={String(datos.inventario.porVencer)}
+                valor={{ numero: datos.inventario.porVencer, formato: String }}
                 detalle={`${datos.inventario.vencidos} vencidos · ${datos.inventario.bajoStock} bajo stock`}
                 color={datos.inventario.vencidos > 0 ? "red" : "warning"}
               />
@@ -204,24 +312,31 @@ export function DashboardPage() {
                 gap="5"
                 mb="5"
               >
-                {datos.citas && <PanelAgenda citas={datos.citas} />}
+                {datos.citas && (
+                  <PanelAgenda citas={datos.citas} ahora={timestampActual} />
+                )}
 
                 <Flex direction="column" gap="5">
                   {datos.caja && <PanelCaja caja={datos.caja} />}
 
                   {mostrarTrial && (
-                    <Panel>
-                      <PanelHeader
-                        titulo={
-                          estadoSuscripcion?.enTrial
-                            ? "Tu período de prueba"
-                            : "Tu plan"
-                        }
-                      />
-                      <Box p="5">
-                        <TrialResumen />
-                      </Box>
-                    </Panel>
+                    <Box
+                      className="vs-db-anim"
+                      style={entrada(3)}
+                    >
+                      <Panel>
+                        <PanelHeader
+                          titulo={
+                            estadoSuscripcion?.enTrial
+                              ? "Tu período de prueba"
+                              : "Tu plan"
+                          }
+                        />
+                        <Box p="5">
+                          <TrialResumen />
+                        </Box>
+                      </Panel>
+                    </Box>
                   )}
                 </Flex>
               </Grid>
@@ -258,7 +373,150 @@ export function DashboardPage() {
   );
 }
 
+/* ───────────────────────────── Franja de atención ───────────────────────────── */
+
+interface Aviso {
+  clave: string;
+  texto: string;
+  to: string;
+  tono: "danger" | "warning" | "info";
+  icono: LucideIcon;
+}
+
+/** Junta, en un solo lugar, todo lo que conviene mirar primero. */
+function construirAvisos(datos: DatosPanel): Aviso[] {
+  const avisos: Aviso[] = [];
+
+  if (datos.caja && !datos.caja.abierta) {
+    avisos.push({
+      clave: "caja",
+      texto: "La caja está cerrada",
+      to: "/caja",
+      tono: "warning",
+      icono: Banknote,
+    });
+  }
+
+  if (datos.inventario) {
+    const { vencidos, porVencer, bajoStock } = datos.inventario;
+    if (vencidos > 0) {
+      avisos.push({
+        clave: "vencidos",
+        texto: `${vencidos} vencidos en inventario`,
+        to: "/productos",
+        tono: "danger",
+        icono: PackageSearch,
+      });
+    }
+    if (porVencer > 0) {
+      avisos.push({
+        clave: "por-vencer",
+        texto: `${porVencer} por vencer pronto`,
+        to: "/productos",
+        tono: "warning",
+        icono: PackageSearch,
+      });
+    }
+    if (bajoStock > 0) {
+      avisos.push({
+        clave: "bajo-stock",
+        texto: `${bajoStock} con bajo stock`,
+        to: "/productos",
+        tono: "warning",
+        icono: PackageSearch,
+      });
+    }
+  }
+
+  if (datos.citas && datos.citas.porAtender > 0) {
+    avisos.push({
+      clave: "citas",
+      texto: `${datos.citas.porAtender} ${
+        datos.citas.porAtender === 1 ? "cita por atender" : "citas por atender"
+      }`,
+      to: "/agenda",
+      tono: "info",
+      icono: CalendarDays,
+    });
+  }
+
+  return avisos;
+}
+
+function FranjaAtencion({ avisos }: { avisos: Aviso[] }) {
+  if (avisos.length === 0) {
+    return (
+      <Flex
+        className="vs-db-anim"
+        align="center"
+        gap="2.5"
+        mb="5"
+        px="4"
+        py="3"
+        borderRadius="xl"
+        bg="success.subtle"
+        borderWidth="1px"
+        borderColor="success.emphasized"
+        color="success.fg"
+        fontSize="sm"
+        fontWeight="medium"
+        style={entrada(0)}
+      >
+        <CheckCircle2 size={18} />
+        Todo en orden: no hay alertas pendientes por ahora.
+      </Flex>
+    );
+  }
+
+  return (
+    <Flex
+      className="vs-db-anim"
+      align="center"
+      gap="2"
+      wrap="wrap"
+      mb="5"
+      style={entrada(0)}
+    >
+      <Text fontSize="xs" fontWeight="semibold" color="ink.500" textTransform="uppercase" letterSpacing="0.05em" mr="1">
+        Requiere atención
+      </Text>
+      {avisos.map((aviso) => {
+        const Icono = aviso.icono;
+        return (
+          <Link key={aviso.clave} to={aviso.to} style={{ display: "inline-flex" }}>
+            <Flex
+              align="center"
+              gap="1.5"
+              px="3"
+              py="1.5"
+              borderRadius="full"
+              borderWidth="1px"
+              borderColor={`${aviso.tono}.emphasized`}
+              bg={`${aviso.tono}.subtle`}
+              color={`${aviso.tono}.fg`}
+              fontSize="sm"
+              fontWeight="medium"
+              transition="transform 150ms ease, box-shadow 150ms ease"
+              _hover={{ transform: "translateY(-1px)", boxShadow: "sm" }}
+            >
+              <Icono size={14} />
+              {aviso.texto}
+              <ArrowRight size={13} />
+            </Flex>
+          </Link>
+        );
+      })}
+    </Flex>
+  );
+}
+
+/* ───────────────────────────── Tarjetas de indicadores ───────────────────────────── */
+
 type Tono = "brand" | "success" | "warning" | "red";
+
+type ValorIndicador =
+  | string
+  | { numero: number; formato: (numero: number) => string };
 
 function TarjetaIndicador({
   icono: Icono,
@@ -266,277 +524,447 @@ function TarjetaIndicador({
   valor,
   detalle,
   color = "brand",
+  to,
+  indice = 0,
 }: {
   icono: LucideIcon;
   etiqueta: string;
-  valor: string;
+  valor: ValorIndicador;
   detalle: string;
   color?: Tono;
+  to?: string;
+  indice?: number;
 }) {
-  return (
+  const tarjeta = (
     <Box
+      className="vs-db-anim"
+      position="relative"
+      overflow="hidden"
+      h="full"
       bg="surface"
       borderWidth="1px"
       borderColor="ink.200"
-      borderRadius="xl"
+      borderRadius="2xl"
       p={{ base: "4", md: "5" }}
       boxShadow="sm"
+      transition="transform 180ms ease, box-shadow 180ms ease, border-color 180ms ease"
+      _hover={
+        to
+          ? { transform: "translateY(-3px)", boxShadow: "md", borderColor: `${color}.emphasized` }
+          : undefined
+      }
+      style={entrada(indice)}
     >
-      <Flex align="flex-start" justify="space-between" gap="3">
-        <Stat.Root minW="0" gap="1">
-          <Stat.Label fontSize="sm" color="ink.600">
+      {/* Mancha de color en la esquina: identifica el indicador sin cargar el diseño. */}
+      <Box
+        aria-hidden="true"
+        position="absolute"
+        top="-2.75rem"
+        right="-2.75rem"
+        w="9rem"
+        h="9rem"
+        borderRadius="full"
+        bg={`${color}.subtle`}
+      />
+
+      <Flex position="relative" align="flex-start" justify="space-between" gap="3">
+        <Box minW="0">
+          <Text fontSize="sm" fontWeight="medium" color="ink.600">
             {etiqueta}
-          </Stat.Label>
-          <Stat.ValueText
-            fontSize={{ base: "xl", md: "2xl" }}
+          </Text>
+          <Text
+            mt="1"
+            fontSize={{ base: "2xl", md: "3xl" }}
             fontWeight="bold"
             color="ink.900"
+            lineHeight="1.1"
             fontVariantNumeric="tabular-nums"
             truncate
           >
-            {valor}
-          </Stat.ValueText>
-          <Stat.HelpText fontSize="xs" color="ink.500">
+            {typeof valor === "string" ? (
+              valor
+            ) : (
+              <NumeroAnimado valor={valor.numero} formato={valor.formato} />
+            )}
+          </Text>
+          <Text mt="1.5" fontSize="xs" color="ink.500">
             {detalle}
-          </Stat.HelpText>
-        </Stat.Root>
+          </Text>
+        </Box>
 
         <Flex
           align="center"
           justify="center"
-          w="10"
-          h="10"
+          w="11"
+          h="11"
           flexShrink={0}
-          borderRadius="lg"
-          bg={`${color}.subtle`}
+          borderRadius="xl"
+          bg="surface"
+          borderWidth="1px"
+          borderColor={`${color}.emphasized`}
           color={`${color}.fg`}
+          boxShadow="xs"
         >
-          <Icono size={20} />
+          <Icono size={21} />
         </Flex>
       </Flex>
     </Box>
   );
-}
 
-function PanelAgenda({ citas }: { citas: CitasPanel }) {
+  if (!to) return tarjeta;
+
   return (
-    <Panel>
-      <PanelHeader
-        titulo="Agenda de hoy"
-        descripcion={`${citas.total} ${
-          citas.total === 1 ? "cita programada" : "citas programadas"
-        }`}
-        acciones={
-          <Link to="/agenda">
-            <Button size="sm" variant="ghost" colorPalette="brand">
-              Ver agenda
-              <ArrowRight size={15} />
-            </Button>
-          </Link>
-        }
-      />
-
-      <Box p="5">
-        {citas.proximas.length === 0 ? (
-          <ListaVacia
-            icono={CalendarDays}
-            titulo="Todavía no hay citas para hoy"
-            detalle="Cuando agendes una cita, aparecerá aquí con la hora, el paciente y el motivo."
-          />
-        ) : (
-          <ListaDesplazable>
-            <Flex direction="column" gap="2">
-              {citas.proximas.map((cita) => (
-                <Flex
-                  key={cita.id}
-                  align="center"
-                  gap="3"
-                  p="3"
-                  borderRadius="md"
-                  bg="ink.50"
-                >
-                  <Text
-                    fontSize="sm"
-                    fontWeight="bold"
-                    color="brand.fg"
-                    minW="3.5rem"
-                  >
-                    {formatHora(cita.fechaInicio)}
-                  </Text>
-
-                  <Box minW={0} flex="1">
-                    <Text fontSize="sm" fontWeight="semibold" truncate>
-                      {cita.paciente.nombre} ·{" "}
-                      {cita.motivoCita?.nombre ?? cita.motivo}
-                    </Text>
-                    <Text fontSize="xs" color="ink.500" truncate>
-                      {nombreDueno(cita)}
-                      {cita.veterinario &&
-                        ` · ${cita.veterinario.nombre} ${cita.veterinario.apellido}`}
-                    </Text>
-                  </Box>
-
-                  <Badge
-                    colorPalette={tonoEstadoCita(cita.estado)}
-                    variant="subtle"
-                    display={{ base: "none", sm: "inline-flex" }}
-                  >
-                    {etiquetaEstadoCita(cita.estado)}
-                  </Badge>
-                </Flex>
-              ))}
-            </Flex>
-          </ListaDesplazable>
-        )}
-      </Box>
-    </Panel>
+    <Link to={to} style={{ display: "block" }} aria-label={`${etiqueta}. Ver detalle`}>
+      {tarjeta}
+    </Link>
   );
 }
+
+/* ───────────────────────────────────── Agenda ───────────────────────────────────── */
+
+function PanelAgenda({ citas, ahora }: { citas: CitasPanel; ahora: number }) {
+  // La "siguiente" es la que está en curso o la primera que todavía no empezó.
+  const indiceSiguiente = citas.proximas.findIndex(
+    (cita) =>
+      cita.estado === "en_curso" ||
+      (new Date(cita.fechaInicio).getTime() >= ahora &&
+        (["pendiente", "confirmada"] as string[]).includes(cita.estado)),
+  );
+
+  return (
+    <Box className="vs-db-anim" style={entrada(4)}>
+      <Panel>
+        <PanelHeader
+          titulo="Agenda de hoy"
+          descripcion={`${citas.total} ${
+            citas.total === 1 ? "cita programada" : "citas programadas"
+          }`}
+          acciones={
+            <Link to="/agenda">
+              <Button size="sm" variant="ghost" colorPalette="brand">
+                Ver agenda
+                <ArrowRight size={15} />
+              </Button>
+            </Link>
+          }
+        />
+
+        <Box p="5">
+          {citas.proximas.length === 0 ? (
+            <ListaVacia
+              icono={CalendarDays}
+              titulo="Todavía no hay citas para hoy"
+              detalle="Cuando agendes una cita, aparecerá aquí con la hora, el paciente y el motivo."
+            />
+          ) : (
+            <ListaDesplazable>
+              <Flex direction="column" gap="2.5">
+                {citas.proximas.map((cita, indice) => {
+                  const tono = tonoEstadoCita(cita.estado);
+                  const esSiguiente = indice === indiceSiguiente;
+                  const enCurso = cita.estado === "en_curso";
+
+                  return (
+                    <Flex
+                      key={cita.id}
+                      align="center"
+                      gap="3"
+                      p="3"
+                      borderRadius="xl"
+                      bg={esSiguiente ? "brand.subtle" : "ink.50"}
+                      borderWidth="1px"
+                      borderColor={esSiguiente ? "brand.emphasized" : "transparent"}
+                      borderLeftWidth="4px"
+                      borderLeftColor={`${tono}.500`}
+                    >
+                      <Box minW="3.75rem" textAlign="center">
+                        <Text
+                          fontSize="md"
+                          fontWeight="bold"
+                          color={esSiguiente ? "brand.fg" : "ink.900"}
+                          lineHeight="1.1"
+                          fontVariantNumeric="tabular-nums"
+                        >
+                          {formatHora(cita.fechaInicio)}
+                        </Text>
+                        {esSiguiente && (
+                          <Text fontSize="2xs" color="brand.fg" fontWeight="medium" mt="0.5">
+                            {enCurso
+                              ? "ahora"
+                              : textoRelativo(
+                                  new Date(cita.fechaInicio).getTime() - ahora,
+                                )}
+                          </Text>
+                        )}
+                      </Box>
+
+                      <Box minW={0} flex="1">
+                        <Flex align="center" gap="2">
+                          <Text fontSize="sm" fontWeight="semibold" truncate>
+                            {cita.paciente.nombre} ·{" "}
+                            {cita.motivoCita?.nombre ?? cita.motivo}
+                          </Text>
+                          {esSiguiente && (
+                            <Badge colorPalette="brand" variant="solid" size="xs" flexShrink={0}>
+                              {enCurso ? "En curso" : "Siguiente"}
+                            </Badge>
+                          )}
+                        </Flex>
+                        <Text fontSize="xs" color="ink.500" truncate>
+                          {nombreDueno(cita)}
+                          {cita.veterinario &&
+                            ` · ${cita.veterinario.nombre} ${cita.veterinario.apellido}`}
+                        </Text>
+                      </Box>
+
+                      <Badge
+                        colorPalette={tono}
+                        variant="subtle"
+                        display={{ base: "none", sm: "inline-flex" }}
+                      >
+                        {etiquetaEstadoCita(cita.estado)}
+                      </Badge>
+                    </Flex>
+                  );
+                })}
+              </Flex>
+            </ListaDesplazable>
+          )}
+        </Box>
+      </Panel>
+    </Box>
+  );
+}
+
+/* ────────────────────────────────────── Caja ────────────────────────────────────── */
 
 function PanelCaja({ caja }: { caja: CajaPanel }) {
+  // Los datos de movimientos sólo existen con la caja abierta: se estrechan una
+  // vez y el resto del componente trabaja con valores simples.
+  const abierta = caja.abierta ? caja : null;
+  const moneda = abierta ? abierta.moneda : "PYG";
+  const esperado = abierta ? aNumero(abierta.esperado) : 0;
+  const ingresos = abierta ? aNumero(abierta.ingresos) : 0;
+  const egresos = abierta ? aNumero(abierta.egresos) : 0;
+  const movimiento = ingresos + egresos;
+  const porcentajeIngresos = movimiento > 0 ? (ingresos / movimiento) * 100 : 0;
+
   return (
-    <Panel>
-      <PanelHeader
-        titulo="Caja"
-        acciones={
-          <Link to="/caja">
-            <Button size="sm" variant="ghost" colorPalette="brand">
-              Ver caja
-              <ArrowRight size={15} />
-            </Button>
-          </Link>
-        }
-      />
+    <Box className="vs-db-anim" style={entrada(5)}>
+      <Panel>
+        <PanelHeader
+          titulo="Caja"
+          acciones={
+            <Link to="/caja">
+              <Button size="sm" variant="ghost" colorPalette="brand">
+                Ver caja
+                <ArrowRight size={15} />
+              </Button>
+            </Link>
+          }
+        />
 
-      <Box p="5">
-        {!caja.abierta ? (
-          <ListaVacia
-            icono={Banknote}
-            titulo="La caja está cerrada"
-            detalle="Abrila para registrar cobros y egresos de hoy."
-          />
-        ) : (
-          <Box>
-            <Text fontSize="xs" color="ink.500">
-              Saldo esperado en efectivo
-            </Text>
-            <Heading
-              as="p"
-              fontSize="3xl"
-              fontWeight="bold"
-              color="brand.fg"
-              lineHeight="1"
-              mt="1"
-              fontVariantNumeric="tabular-nums"
-            >
-              {monto(caja.moneda, caja.esperado)}
-            </Heading>
+        <Box p="5">
+          {!abierta ? (
+            <ListaVacia
+              icono={Banknote}
+              titulo="La caja está cerrada"
+              detalle="Abrila para registrar cobros y egresos de hoy."
+            />
+          ) : (
+            <Box>
+              <Flex align="center" justify="space-between" gap="3">
+                <Text fontSize="xs" color="ink.500">
+                  Saldo esperado en efectivo
+                </Text>
+                <Flex
+                  align="center"
+                  gap="1.5"
+                  px="2"
+                  py="0.5"
+                  borderRadius="full"
+                  bg="success.subtle"
+                  color="success.fg"
+                  fontSize="xs"
+                  fontWeight="semibold"
+                >
+                  <Box
+                    className="vs-db-anim"
+                    w="1.5"
+                    h="1.5"
+                    borderRadius="full"
+                    bg="success.500"
+                    style={{ animation: "vs-db-latir 1.8s ease-out infinite" }}
+                  />
+                  Abierta
+                </Flex>
+              </Flex>
 
-            <Flex direction="column" gap="2" mt="4">
-              <FilaMonto
-                etiqueta="Apertura"
-                valor={monto(caja.moneda, caja.montoInicial)}
-              />
-              <FilaMonto
-                etiqueta="Ingresos"
-                valor={`+ ${monto(caja.moneda, caja.ingresos)}`}
-                color="success.fg"
-              />
-              <FilaMonto
-                etiqueta="Egresos"
-                valor={`− ${monto(caja.moneda, caja.egresos)}`}
-                color="danger.fg"
-              />
-            </Flex>
+              <Heading
+                as="p"
+                fontSize="3xl"
+                fontWeight="bold"
+                color="brand.fg"
+                lineHeight="1"
+                mt="1.5"
+                fontVariantNumeric="tabular-nums"
+              >
+                <NumeroAnimado
+                  valor={esperado}
+                  formato={(numero) => monto(moneda, numero)}
+                />
+              </Heading>
 
-            <Text fontSize="xs" color="ink.500" mt="4">
-              Abierta {formatFechaHora(caja.fechaApertura)}
-            </Text>
-          </Box>
-        )}
-      </Box>
-    </Panel>
+              {/* Proporción entre lo que entró y lo que salió. */}
+              <Box mt="4">
+                <Box
+                  h="2"
+                  borderRadius="full"
+                  overflow="hidden"
+                  bg={movimiento > 0 ? "danger.500" : "ink.100"}
+                >
+                  <Box
+                    className="vs-db-anim"
+                    h="full"
+                    borderRadius="full"
+                    bg="success.500"
+                    style={{
+                      width: `${porcentajeIngresos}%`,
+                      transformOrigin: "left",
+                      animation: "vs-db-ancho 800ms cubic-bezier(0.22, 1, 0.36, 1) 250ms both",
+                    }}
+                  />
+                </Box>
+              </Box>
+
+              <Flex direction="column" gap="2" mt="4">
+                <FilaMonto
+                  etiqueta="Apertura"
+                  valor={monto(moneda, abierta.montoInicial)}
+                />
+                <FilaMonto
+                  etiqueta="Ingresos"
+                  valor={`+ ${monto(moneda, abierta.ingresos)}`}
+                  color="success.fg"
+                />
+                <FilaMonto
+                  etiqueta="Egresos"
+                  valor={`− ${monto(moneda, abierta.egresos)}`}
+                  color="danger.fg"
+                />
+              </Flex>
+
+              <Text fontSize="xs" color="ink.500" mt="4">
+                Abierta {formatFechaHora(abierta.fechaApertura)}
+              </Text>
+            </Box>
+          )}
+        </Box>
+      </Panel>
+    </Box>
   );
 }
+
+/* ──────────────────────────────────── Facturas ──────────────────────────────────── */
 
 function PanelFacturas({ ventas }: { ventas: VentasPanel }) {
   return (
-    <Panel>
-      <PanelHeader
-        titulo="Últimas facturas"
-        descripcion={`${ventas.hoy.cantidad} ${
-          ventas.hoy.cantidad === 1 ? "comprobante hoy" : "comprobantes hoy"
-        }`}
-        acciones={
-          <Link to="/ventas">
-            <Button size="sm" variant="ghost" colorPalette="brand">
-              Ver ventas
-              <ArrowRight size={15} />
-            </Button>
-          </Link>
-        }
-      />
+    <Box className="vs-db-anim" style={entrada(6)}>
+      <Panel>
+        <PanelHeader
+          titulo="Últimas facturas"
+          descripcion={`${ventas.hoy.cantidad} ${
+            ventas.hoy.cantidad === 1 ? "comprobante hoy" : "comprobantes hoy"
+          }`}
+          acciones={
+            <Link to="/ventas">
+              <Button size="sm" variant="ghost" colorPalette="brand">
+                Ver ventas
+                <ArrowRight size={15} />
+              </Button>
+            </Link>
+          }
+        />
 
-      <Box p="5">
-        {ventas.recientes.length === 0 ? (
-          <ListaVacia
-            icono={ReceiptText}
-            titulo="Todavía no hay facturas"
-            detalle="Las ventas que emitas aparecerán acá con su cliente, monto y estado."
-          />
-        ) : (
-          <ListaDesplazable>
-            <Flex direction="column" gap="2">
-              {ventas.recientes.map((venta) => {
-                const estado = estadoVenta(venta);
+        <Box p="5">
+          {ventas.recientes.length === 0 ? (
+            <ListaVacia
+              icono={ReceiptText}
+              titulo="Todavía no hay facturas"
+              detalle="Las ventas que emitas aparecerán acá con su cliente, monto y estado."
+            />
+          ) : (
+            <ListaDesplazable>
+              <Flex direction="column" gap="2">
+                {ventas.recientes.map((venta) => {
+                  const estado = estadoVenta(venta);
 
-                return (
-                  <Flex
-                    key={venta.id}
-                    align="center"
-                    gap="3"
-                    p="3"
-                    borderRadius="md"
-                    bg="ink.50"
-                  >
-                    <Box minW={0} flex="1">
-                      <Text fontSize="sm" fontWeight="semibold" truncate>
-                        {venta.numeroComprobante}
-                      </Text>
-                      <Text fontSize="xs" color="ink.500" truncate>
-                        {venta.cliente?.nombreCompleto ?? "Consumidor final"} ·{" "}
-                        {formatTiempoRelativo(venta.fecha)}
-                      </Text>
-                    </Box>
-
+                  return (
                     <Flex
-                      direction="column"
-                      align="flex-end"
-                      gap="1"
-                      flexShrink={0}
+                      key={venta.id}
+                      align="center"
+                      gap="3"
+                      p="3"
+                      borderRadius="xl"
+                      bg="ink.50"
                     >
-                      <Text
-                        fontSize="sm"
-                        fontWeight="bold"
-                        color="ink.900"
-                        fontVariantNumeric="tabular-nums"
+                      <Flex
+                        align="center"
+                        justify="center"
+                        w="9"
+                        h="9"
+                        flexShrink={0}
+                        borderRadius="lg"
+                        bg={`${estado.tono}.subtle`}
+                        color={`${estado.tono}.fg`}
                       >
-                        {monto(venta.moneda, venta.total)}
-                      </Text>
-                      <Badge colorPalette={estado.tono} variant="subtle">
-                        {estado.etiqueta}
-                      </Badge>
+                        <ReceiptText size={16} />
+                      </Flex>
+
+                      <Box minW={0} flex="1">
+                        <Text fontSize="sm" fontWeight="semibold" truncate>
+                          {venta.numeroComprobante}
+                        </Text>
+                        <Text fontSize="xs" color="ink.500" truncate>
+                          {venta.cliente?.nombreCompleto ?? "Consumidor final"} ·{" "}
+                          {formatTiempoRelativo(venta.fecha)}
+                        </Text>
+                      </Box>
+
+                      <Flex
+                        direction="column"
+                        align="flex-end"
+                        gap="1"
+                        flexShrink={0}
+                      >
+                        <Text
+                          fontSize="sm"
+                          fontWeight="bold"
+                          color="ink.900"
+                          fontVariantNumeric="tabular-nums"
+                          textDecoration={
+                            estado.etiqueta === "Anulada" ? "line-through" : undefined
+                          }
+                        >
+                          {monto(venta.moneda, venta.total)}
+                        </Text>
+                        <Badge colorPalette={estado.tono} variant="subtle">
+                          {estado.etiqueta}
+                        </Badge>
+                      </Flex>
                     </Flex>
-                  </Flex>
-                );
-              })}
-            </Flex>
-          </ListaDesplazable>
-        )}
-      </Box>
-    </Panel>
+                  );
+                })}
+              </Flex>
+            </ListaDesplazable>
+          )}
+        </Box>
+      </Panel>
+    </Box>
   );
 }
+
+/* ─────────────────────────────────── Inventario ─────────────────────────────────── */
 
 function PanelInventario({ inventario }: { inventario: InventarioPanel }) {
   const sinAlertas =
@@ -544,77 +972,83 @@ function PanelInventario({ inventario }: { inventario: InventarioPanel }) {
     inventario.productosBajoStock.length === 0;
 
   return (
-    <Panel>
-      <PanelHeader
-        titulo="Inventario por vencer"
-        descripcion={`${inventario.porVencer} por vencer · ${inventario.vencidos} vencidos`}
-        acciones={
-          <Link to="/productos">
-            <Button size="sm" variant="ghost" colorPalette="brand">
-              Ver productos
-              <ArrowRight size={15} />
-            </Button>
-          </Link>
-        }
-      />
+    <Box className="vs-db-anim" style={entrada(7)}>
+      <Panel>
+        <PanelHeader
+          titulo="Inventario por vencer"
+          descripcion={`${inventario.porVencer} por vencer · ${inventario.vencidos} vencidos`}
+          acciones={
+            <Link to="/productos">
+              <Button size="sm" variant="ghost" colorPalette="brand">
+                Ver productos
+                <ArrowRight size={15} />
+              </Button>
+            </Link>
+          }
+        />
 
-      <Box p="5">
-        {sinAlertas ? (
-          <ListaVacia
-            icono={PackageSearch}
-            titulo="Sin alertas de inventario"
-            detalle="Acá vas a ver los lotes próximos a vencer y los productos con bajo stock."
-          />
-        ) : (
-          <ListaDesplazable>
-            <Flex direction="column" gap="3">
-              {inventario.lotesCriticos.length > 0 && (
-                <Flex direction="column" gap="2">
-                  {inventario.lotesCriticos.map((lote) => (
-                    <FilaLote key={lote.id} lote={lote} />
-                  ))}
-                </Flex>
-              )}
-
-              {inventario.productosBajoStock.length > 0 && (
-                <Box
-                  borderTopWidth={
-                    inventario.lotesCriticos.length > 0 ? "1px" : "0"
-                  }
-                  borderColor="ink.200"
-                  pt={inventario.lotesCriticos.length > 0 ? "3" : "0"}
-                >
-                  <Text
-                    fontSize="xs"
-                    fontWeight="semibold"
-                    color="ink.600"
-                    mb="2"
-                  >
-                    Bajo stock
-                  </Text>
+        <Box p="5">
+          {sinAlertas ? (
+            <ListaVacia
+              icono={PackageSearch}
+              titulo="Sin alertas de inventario"
+              detalle="Acá vas a ver los lotes próximos a vencer y los productos con bajo stock."
+            />
+          ) : (
+            <ListaDesplazable>
+              <Flex direction="column" gap="3">
+                {inventario.lotesCriticos.length > 0 && (
                   <Flex direction="column" gap="2">
-                    {inventario.productosBajoStock.map((producto) => (
-                      <FilaStock key={producto.id} producto={producto} />
+                    {inventario.lotesCriticos.map((lote) => (
+                      <FilaLote key={lote.id} lote={lote} />
                     ))}
                   </Flex>
-                </Box>
-              )}
-            </Flex>
-          </ListaDesplazable>
-        )}
-      </Box>
-    </Panel>
+                )}
+
+                {inventario.productosBajoStock.length > 0 && (
+                  <Box
+                    borderTopWidth={
+                      inventario.lotesCriticos.length > 0 ? "1px" : "0"
+                    }
+                    borderColor="ink.200"
+                    pt={inventario.lotesCriticos.length > 0 ? "3" : "0"}
+                  >
+                    <Text
+                      fontSize="xs"
+                      fontWeight="semibold"
+                      color="ink.600"
+                      mb="2.5"
+                    >
+                      Bajo stock
+                    </Text>
+                    <Flex direction="column" gap="3">
+                      {inventario.productosBajoStock.map((producto) => (
+                        <FilaStock key={producto.id} producto={producto} />
+                      ))}
+                    </Flex>
+                  </Box>
+                )}
+              </Flex>
+            </ListaDesplazable>
+          )}
+        </Box>
+      </Panel>
+    </Box>
   );
 }
 
 function FilaLote({ lote }: { lote: LoteCritico }) {
+  const tono = lote.vencido ? "danger" : lote.diasRestantes <= 7 ? "warning" : "info";
+
   return (
     <Flex
       align="center"
       gap="3"
       p="3"
-      borderRadius="md"
+      borderRadius="xl"
       bg={lote.vencido ? "danger.subtle" : "ink.50"}
+      borderLeftWidth="4px"
+      borderLeftColor={`${tono}.500`}
     >
       <Box minW={0} flex="1">
         <Text fontSize="sm" fontWeight="semibold" truncate>
@@ -630,7 +1064,7 @@ function FilaLote({ lote }: { lote: LoteCritico }) {
         <Text fontSize="sm" fontWeight="medium" color="ink.900">
           {formatFechaCalendario(lote.fechaVencimiento)}
         </Text>
-        <Text fontSize="xs" color={colorVencimiento(lote.diasRestantes)}>
+        <Text fontSize="xs" fontWeight="medium" color={colorVencimiento(lote.diasRestantes)}>
           {textoVencimiento(lote.diasRestantes)}
         </Text>
       </Box>
@@ -639,25 +1073,45 @@ function FilaLote({ lote }: { lote: LoteCritico }) {
 }
 
 function FilaStock({ producto }: { producto: ProductoBajoStock }) {
-  const agotado = Number(producto.stockActual) <= 0;
+  const actual = aNumero(producto.stockActual);
+  const minimo = aNumero(producto.stockMinimo);
+  const agotado = actual <= 0;
+  const porcentaje = minimo > 0 ? Math.min(100, Math.max(0, (actual / minimo) * 100)) : 0;
 
   return (
-    <Flex align="center" gap="3">
-      <Box minW={0} flex="1">
-        <Text fontSize="sm" fontWeight="medium" color="ink.800" truncate>
-          {producto.nombre}
-        </Text>
-        <Text fontSize="xs" color="ink.500" truncate>
-          {producto.codigo}
-        </Text>
-      </Box>
+    <Box>
+      <Flex align="center" gap="3">
+        <Box minW={0} flex="1">
+          <Text fontSize="sm" fontWeight="medium" color="ink.800" truncate>
+            {producto.nombre}
+          </Text>
+          <Text fontSize="xs" color="ink.500" truncate>
+            {producto.codigo}
+          </Text>
+        </Box>
 
-      <Badge colorPalette={agotado ? "red" : "orange"} variant="subtle">
-        {agotado
-          ? "Agotado"
-          : `${formatCantidad(producto.stockActual)} / ${formatCantidad(producto.stockMinimo)} ${producto.unidadMedida}`}
-      </Badge>
-    </Flex>
+        <Badge colorPalette={agotado ? "red" : "orange"} variant="subtle">
+          {agotado
+            ? "Agotado"
+            : `${formatCantidad(producto.stockActual)} / ${formatCantidad(producto.stockMinimo)} ${producto.unidadMedida}`}
+        </Badge>
+      </Flex>
+
+      {/* Cuánto del stock mínimo queda. */}
+      <Box mt="1.5" h="1.5" borderRadius="full" bg="ink.100" overflow="hidden">
+        <Box
+          className="vs-db-anim"
+          h="full"
+          borderRadius="full"
+          bg={agotado ? "danger.500" : porcentaje < 50 ? "warning.500" : "success.500"}
+          style={{
+            width: `${porcentaje}%`,
+            transformOrigin: "left",
+            animation: "vs-db-ancho 700ms cubic-bezier(0.22, 1, 0.36, 1) 250ms both",
+          }}
+        />
+      </Box>
+    </Box>
   );
 }
 
@@ -691,7 +1145,7 @@ function EsqueletoIndicadores() {
   return (
     <>
       {Array.from({ length: 4 }, (_, indice) => (
-        <Skeleton key={indice} h="7.5rem" borderRadius="xl" />
+        <Skeleton key={indice} h="7.5rem" borderRadius="2xl" />
       ))}
     </>
   );
@@ -706,28 +1160,110 @@ function EsqueletoPaneles() {
   );
 }
 
-function monto(moneda: string, valor: MontoPanel | null | undefined): string {
+/* ─────────────────────────────────── Utilidades ─────────────────────────────────── */
+
+function aNumero(valor: MontoPanel | number | string | null | undefined): number {
+  const numero = Number(valor ?? 0);
+  return Number.isFinite(numero) ? numero : 0;
+}
+
+function monto(
+  moneda: string,
+  valor: MontoPanel | number | string | null | undefined,
+): string {
   return moneda === "USD" ? formatMonedaUSD(valor) : formatMoneda(valor);
 }
 
-function valorVentasHoy(ventas: VentasPanel): string {
-  const principal =
-    ventas.hoy.totales.find((total) => total.moneda === "PYG") ??
-    ventas.hoy.totales[0];
-
-  return principal ? monto(principal.moneda, principal.total) : formatMoneda(0);
+/** Día calendario (AAAA-MM-DD) en la zona horaria del negocio. */
+function claveDia(fecha: string | number | Date): string {
+  return new Date(fecha).toLocaleDateString("en-CA", { timeZone: ZONA_HORARIA });
 }
 
-function detalleVentasHoy(ventas: VentasPanel): string {
-  const cantidad = ventas.hoy.cantidad;
-  const comprobantes = `${cantidad} ${
-    cantidad === 1 ? "comprobante" : "comprobantes"
-  } hoy`;
-  const dolares = ventas.hoy.totales.find((total) => total.moneda === "USD");
+interface ResumenHoy {
+  principal: { moneda: string; total: number };
+  dolares: number | null;
+  cantidad: number;
+  /** `true` cuando el total sale de las últimas facturas y no del acumulado del servidor. */
+  aproximado: boolean;
+}
 
-  return dolares
-    ? `${comprobantes} · ${formatMonedaUSD(dolares.total)}`
-    : comprobantes;
+/**
+ * Total de ventas de hoy.
+ *
+ * Se usa el acumulado que informa el servidor. Si éste llega en cero pero entre
+ * las últimas facturas hay ventas emitidas hoy (calendario de Paraguay), se
+ * muestran esas: un 0 con facturas del día a la vista es siempre un dato falso.
+ * Las anuladas y las pendientes no cuentan, porque todavía no son ingreso.
+ */
+function resumenVentasHoy(ventas: VentasPanel, ahora: number): ResumenHoy {
+  const delServidor = ventas.hoy.totales.map((item) => ({
+    moneda: item.moneda,
+    total: aNumero(item.total),
+  }));
+  const totalServidor = delServidor.reduce((suma, item) => suma + item.total, 0);
+
+  let totales = delServidor;
+  let cantidad = ventas.hoy.cantidad;
+  let aproximado = false;
+
+  if (totalServidor <= 0 && cantidad <= 0) {
+    const hoy = claveDia(ahora);
+    const delDia = ventas.recientes.filter(
+      (venta) =>
+        !venta.anulada &&
+        venta.estado !== "ANULADA" &&
+        venta.estado !== "PENDIENTE" &&
+        claveDia(venta.fecha) === hoy,
+    );
+
+    if (delDia.length > 0) {
+      const porMoneda = new Map<string, number>();
+      for (const venta of delDia) {
+        porMoneda.set(
+          venta.moneda,
+          (porMoneda.get(venta.moneda) ?? 0) + aNumero(venta.total),
+        );
+      }
+      totales = Array.from(porMoneda, ([moneda, total]) => ({ moneda, total }));
+      cantidad = delDia.length;
+      aproximado = true;
+    }
+  }
+
+  const principal =
+    totales.find((item) => item.moneda === "PYG") ??
+    totales[0] ?? { moneda: "PYG", total: 0 };
+  const dolares = totales.find((item) => item.moneda === "USD")?.total ?? null;
+
+  return { principal, dolares, cantidad, aproximado };
+}
+
+function detalleVentasHoy(resumen: ResumenHoy): string {
+  const comprobantes = `${resumen.cantidad} ${
+    resumen.cantidad === 1 ? "comprobante" : "comprobantes"
+  } hoy`;
+  const conDolares =
+    resumen.dolares !== null && resumen.principal.moneda !== "USD"
+      ? `${comprobantes} · ${formatMonedaUSD(resumen.dolares)}`
+      : comprobantes;
+
+  return resumen.aproximado
+    ? `${conDolares} · según últimas facturas`
+    : conDolares;
+}
+
+/** "en 25 min", "hace 10 min", "en 1 h 30 min". */
+function textoRelativo(milisegundos: number): string {
+  const minutos = Math.round(milisegundos / 60_000);
+  if (minutos === 0) return "ahora";
+
+  const abs = Math.abs(minutos);
+  const texto =
+    abs < 60
+      ? `${abs} min`
+      : `${Math.floor(abs / 60)} h${abs % 60 ? ` ${abs % 60} min` : ""}`;
+
+  return minutos > 0 ? `en ${texto}` : `hace ${texto}`;
 }
 
 function nombreDueno(cita: CitaPanel): string {
