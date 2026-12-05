@@ -54,6 +54,22 @@ const FOCO = {
   outlineOffset: "-2px",
 } as const;
 
+/**
+ * `:focus-visible` distingue el foco del teclado del que deja un toque o un
+ * clic. En pantallas táctiles el toque también enfoca el botón; sin esta
+ * distinción, el foco abriría el panel y el clic inmediato lo cerraría.
+ */
+function focoVisible(elemento: Element | null): boolean {
+  if (!(elemento instanceof HTMLElement)) return false;
+
+  try {
+    return elemento.matches(":focus-visible");
+  } catch {
+    // Navegadores o jsdom sin soporte: se conserva el comportamiento previo.
+    return true;
+  }
+}
+
 interface SidebarProps {
   colapsada: boolean;
   onNavegar?: () => void;
@@ -213,10 +229,38 @@ function GruposEnRiel({
   activo: (ruta: string) => boolean;
   onNavegar?: () => void;
 }) {
+  /**
+   * Un solo panel abierto a la vez.
+   *
+   * En táctil no existe el hover: el panel se abre con un toque sobre el ícono.
+   * Si cada grupo guardara su propio estado, cada panel tocado quedaría montado
+   * y, al navegar, se apilarían sobre el contenido sin forma de cerrarlos.
+   */
+  const [abiertoId, setAbiertoId] = useState<string | null>(null);
+
+  const abrir = useCallback((id: string) => setAbiertoId(id), []);
+  const cerrar = useCallback(
+    (id: string) => setAbiertoId((actual) => (actual === id ? null : actual)),
+    [],
+  );
+
+  // Cambiar de pantalla cierra el panel: el destino ya se está mostrando.
+  useEffect(() => {
+    setAbiertoId(null);
+  }, [activo]);
+
   return (
     <Flex direction="column" align="center" gap="1.5" px="2.5">
       {grupos.map((grupo) => (
-        <GrupoEnRiel key={grupo.id} grupo={grupo} activo={activo} onNavegar={onNavegar} />
+        <GrupoEnRiel
+          key={grupo.id}
+          grupo={grupo}
+          activo={activo}
+          onNavegar={onNavegar}
+          abierto={abiertoId === grupo.id}
+          onAbrir={abrir}
+          onCerrar={cerrar}
+        />
       ))}
     </Flex>
   );
@@ -235,18 +279,25 @@ function GrupoEnRiel({
   grupo,
   activo,
   onNavegar,
+  abierto,
+  onAbrir,
+  onCerrar,
 }: {
   grupo: GrupoMenu;
   activo: (ruta: string) => boolean;
   onNavegar?: () => void;
+  abierto: boolean;
+  onAbrir: (id: string) => void;
+  onCerrar: (id: string) => void;
 }) {
-  const [abierto, setAbierto] = useState(false);
   const [posicion, setPosicion] = useState<{ top: number; left: number } | null>(null);
 
   const botonRef = useRef<HTMLButtonElement>(null);
   const contenedorRef = useRef<HTMLDivElement>(null);
   const primerEnlaceRef = useRef<HTMLAnchorElement>(null);
   const temporizador = useRef<number | null>(null);
+  /** Tipo del último puntero: distingue hover (mouse) de toque (touch/pen). */
+  const ultimoPuntero = useRef<string>("mouse");
 
   const contieneActivo = grupo.items.some((item) => activo(item.ruta));
   const IconoGrupo = grupo.icono;
@@ -277,8 +328,8 @@ function GrupoEnRiel({
     );
 
     setPosicion({ top, left: rect.right + 8 });
-    setAbierto(true);
-  }, [grupo.items.length]);
+    onAbrir(grupo.id);
+  }, [grupo.id, grupo.items.length, onAbrir]);
 
   const abrir = useCallback(
     (demora = 70) => {
@@ -290,8 +341,8 @@ function GrupoEnRiel({
 
   const mantenerAbierto = useCallback(() => {
     cancelar();
-    setAbierto(true);
-  }, [cancelar]);
+    onAbrir(grupo.id);
+  }, [cancelar, grupo.id, onAbrir]);
 
   const cerrar = useCallback(
     (demora = 140) => {
@@ -305,11 +356,11 @@ function GrupoEnRiel({
 
       cancelar();
       temporizador.current = window.setTimeout(() => {
-        setAbierto(false);
+        onCerrar(grupo.id);
         setPosicion(null);
       }, demora);
     },
-    [cancelar],
+    [cancelar, grupo.id, onCerrar],
   );
 
   /**
@@ -335,7 +386,7 @@ function GrupoEnRiel({
     if (!abierto) return;
 
     const alMover = () => {
-      setAbierto(false);
+      onCerrar(grupo.id);
       setPosicion(null);
     };
 
@@ -346,18 +397,42 @@ function GrupoEnRiel({
       window.removeEventListener("scroll", alMover, true);
       window.removeEventListener("resize", alMover);
     };
-  }, [abierto]);
+  }, [abierto, grupo.id, onCerrar]);
+
+  // En táctil no existe `pointerleave`, así que un toque fuera del panel es lo
+  // que lo cierra. Sin esto los paneles se quedaban montados tras navegar.
+  useEffect(() => {
+    if (!abierto) return;
+
+    const alTocarFuera = (evento: PointerEvent) => {
+      if (!contenedorRef.current?.contains(evento.target as Node)) {
+        onCerrar(grupo.id);
+        setPosicion(null);
+      }
+    };
+
+    document.addEventListener("pointerdown", alTocarFuera, true);
+    return () => document.removeEventListener("pointerdown", alTocarFuera, true);
+  }, [abierto, grupo.id, onCerrar]);
 
   return (
     <Box
       ref={contenedorRef}
       position="relative"
       w="full"
-      onPointerEnter={() => abrir()}
-      onPointerLeave={() => cerrar()}
-      onFocusCapture={() => {
+      onPointerDown={(evento) => {
+        ultimoPuntero.current = evento.pointerType;
+      }}
+      onPointerEnter={(evento) => {
+        // El hover abre sólo con mouse; en táctil el toque abre por clic.
+        if (evento.pointerType === "mouse") abrir();
+      }}
+      onPointerLeave={(evento) => {
+        if (evento.pointerType === "mouse") cerrar();
+      }}
+      onFocusCapture={(evento) => {
         cancelar();
-        if (!abierto) mostrar();
+        if (!abierto && focoVisible(evento.target as Element)) mostrar();
       }}
       onBlurCapture={(evento) => {
         if (!evento.currentTarget.contains(evento.relatedTarget as Node | null)) {
@@ -367,7 +442,7 @@ function GrupoEnRiel({
       onKeyDown={(evento) => {
         if (evento.key === "Escape" && abierto) {
           evento.stopPropagation();
-          setAbierto(false);
+          onCerrar(grupo.id);
           setPosicion(null);
           botonRef.current?.focus();
         }
@@ -375,7 +450,26 @@ function GrupoEnRiel({
       <chakra.button
         ref={botonRef}
         type="button"
-        onClick={(evento) => abrirPanel(evento.detail === 0)}
+        onClick={(evento) => {
+          // Teclado (Enter/Espacio) siempre abre y enfoca el primer módulo.
+          if (evento.detail === 0) {
+            abrirPanel(true);
+            return;
+          }
+
+          // Toque o lápiz: no hay hover, así que el toque abre o cierra.
+          if (ultimoPuntero.current !== "mouse") {
+            if (abierto) {
+              onCerrar(grupo.id);
+              setPosicion(null);
+            } else {
+              abrirPanel(false);
+            }
+            return;
+          }
+
+          abrirPanel(false);
+        }}
         onKeyDown={(evento) => {
           if (evento.key === "ArrowRight" || evento.key === "ArrowDown") {
             evento.preventDefault();
@@ -420,8 +514,12 @@ function GrupoEnRiel({
           zIndex="popover"
           animation={`${entradaFlyout} 0.16s ${EASE} both`}
           _motionReduce={{ animation: "none" }}
-          onPointerEnter={mantenerAbierto}
-          onPointerLeave={() => cerrar()}>
+          onPointerEnter={(evento) => {
+            if (evento.pointerType === "mouse") mantenerAbierto();
+          }}
+          onPointerLeave={(evento) => {
+            if (evento.pointerType === "mouse") cerrar();
+          }}>
           <Box
             id={idPanel}
             role="group"
@@ -484,7 +582,7 @@ function GrupoEnRiel({
                       ref={indice === 0 ? primerEnlaceRef : undefined}
                       to={item.ruta}
                       onClick={() => {
-                        setAbierto(false);
+                        onCerrar(grupo.id);
                         setPosicion(null);
                         onNavegar?.();
                       }}
