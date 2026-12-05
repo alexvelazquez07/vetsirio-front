@@ -1179,6 +1179,17 @@ function claveDia(fecha: string | number | Date): string {
   return new Date(fecha).toLocaleDateString("en-CA", { timeZone: ZONA_HORARIA });
 }
 
+/**
+ * Día calendario (AAAA-MM-DD) de una columna que guarda sólo la fecha.
+ *
+ * `Venta.fecha` llega como medianoche UTC del día de emisión. Pasarla por la
+ * zona de Asunción la correría un día atrás (00:00Z = 21:00 del día anterior),
+ * así que acá se lee en UTC.
+ */
+function claveDiaCalendario(fecha: string | number | Date): string {
+  return new Date(fecha).toISOString().slice(0, 10);
+}
+
 interface ResumenHoy {
   principal: { moneda: string; total: number };
   dolares: number | null;
@@ -1213,7 +1224,7 @@ function resumenVentasHoy(ventas: VentasPanel, ahora: number): ResumenHoy {
         !venta.anulada &&
         venta.estado !== "ANULADA" &&
         venta.estado !== "PENDIENTE" &&
-        claveDia(venta.fecha) === hoy,
+        claveDiaCalendario(venta.fecha) === hoy,
     );
 
     if (delDia.length > 0) {
