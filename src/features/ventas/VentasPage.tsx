@@ -40,6 +40,14 @@ import { FormDialog } from "@/components/data/FormDialog";
 import { Paginacion, useBusquedaDiferida } from "@/components/data/Paginacion";
 import { PageHeader, Panel } from "@/components/layout/PageHeader";
 import { Alert } from "@/components/ui/alert";
+import {
+  DialogBody,
+  DialogContent,
+  DialogFooter,
+  DialogHeader,
+  DialogRoot,
+  DialogTitle,
+} from "@/components/ui/dialog";
 import { toaster } from "@/components/ui/toaster";
 import { useAuth } from "@/features/auth/auth.store";
 import { mensajeDeError, useConfiguracion } from "@/features/clients/clients.service";
@@ -242,6 +250,12 @@ export function VentasPage() {
   const mostrarConfirmar = nuevaAbierta || ventaEsPendiente;
   const guardandoVenta = crear.isPending || actualizar.isPending;
   const archivoVenta = urlDeArchivo(ventaAbierta?.archivoUrl);
+  const clienteImpresion = ventaImprimiendo
+    ? ventaImprimiendo.cliente?.nombreCompleto ||
+      ventaImprimiendo.cliente?.razonSocial ||
+      ventaImprimiendo.cliente?.documento ||
+      "Sin cliente"
+    : "";
 
   const resumenPYG = resumen.data?.porMoneda.find((item: any) => item.moneda === "PYG");
   const resumenUSD = resumen.data?.porMoneda.find((item: any) => item.moneda === "USD");
@@ -958,67 +972,185 @@ export function VentasPage() {
         )}
       </FormDialog>
 
-      <FormDialog
-        abierto={ventaImprimiendo !== null}
-        onClose={() => cerrarImpresion(false)}
-        titulo="Imprimir factura"
-        descripcion={
-          ventaImprimiendo
-            ? `${ventaImprimiendo.numeroComprobante} · ${
-                ventaImprimiendo.cliente?.nombreCompleto ||
-                ventaImprimiendo.cliente?.razonSocial ||
-                ventaImprimiendo.cliente?.documento ||
-                "Sin cliente"
-              }`
-            : undefined
-        }
-        ancho="md"
-        textoConfirmar="Confirmar"
-        textoCancelar="Cancelar"
-        onConfirmar={() => cerrarImpresion(true)}
+      <DialogRoot
+        open={ventaImprimiendo !== null}
+        onOpenChange={(detalle) => {
+          if (!detalle.open) cerrarImpresion(false);
+        }}
+        placement="center"
+        motionPreset="slide-in-bottom"
       >
-        <Stack gap="4">
-          <Alert
-            status="info"
-            rounded="md"
-            title="¿Querés imprimir el comprobante?"
-            icon={<Printer size={16} />}
+        <DialogContent
+          maxW="30rem"
+          p="0"
+          overflow="hidden"
+          borderRadius="xl"
+          boxShadow="xl"
+          position="relative"
+        >
+          <DialogHeader
+            px={{ base: "4", md: "6" }}
+            pt="5"
+            pb="4"
+            pr="14"
+            bg="brand.800"
+            borderBottomWidth="1px"
+            borderColor="brand.900"
           >
-            La venta ya está guardada. Al confirmar se envía a la impresora
-            configurada; al cancelar solo se cierra este aviso.
-          </Alert>
+            <DialogTitle fontSize="lg" fontWeight="bold" color="white">
+              Imprimir factura
+            </DialogTitle>
+            <Text fontSize="sm" color="brand.100" mt="1">
+              La venta ya quedó guardada correctamente.
+            </Text>
+          </DialogHeader>
 
-          {ventaImprimiendo && (
-            <Flex
-              justify="space-between"
-              align="center"
-              gap="3"
-              p="4"
-              bg="ink.50"
-              borderWidth="1px"
-              borderColor="ink.200"
-              borderRadius="lg"
+          <IconButton
+            type="button"
+            aria-label="Cerrar"
+            title="Cerrar"
+            position="absolute"
+            top="2.5"
+            right="2.5"
+            zIndex="1"
+            borderRadius="full"
+            color="white"
+            bg="brand.700"
+            _hover={{ bg: "brand.600" }}
+            onClick={() => cerrarImpresion(false)}
+          >
+            <X size={18} />
+          </IconButton>
+
+          <DialogBody px={{ base: "4", md: "6" }} py="6">
+            <Stack gap="5">
+              <Flex direction="column" align="center" textAlign="center" gap="3">
+                <Flex
+                  align="center"
+                  justify="center"
+                  w="16"
+                  h="16"
+                  borderRadius="full"
+                  bg="brand.subtle"
+                  color="brand.600"
+                >
+                  <Printer size={30} />
+                </Flex>
+                <Box>
+                  <Text fontSize="md" fontWeight="bold" color="ink.900">
+                    Comprobante listo para imprimir
+                  </Text>
+                  <Text fontSize="sm" color="ink.600" mt="1">
+                    Se enviará a la impresora configurada en la veterinaria.
+                  </Text>
+                </Box>
+              </Flex>
+
+              {ventaImprimiendo && (
+                <Box
+                  borderWidth="1px"
+                  borderColor="ink.200"
+                  borderRadius="lg"
+                  overflow="hidden"
+                  bg="ink.50"
+                >
+                  <Stack gap="0" px="4" py="2">
+                    <Flex justify="space-between" align="center" gap="4" py="2">
+                      <Text fontSize="sm" color="ink.500">
+                        Comprobante
+                      </Text>
+                      <Text
+                        fontSize="sm"
+                        fontWeight="semibold"
+                        color="ink.900"
+                        fontFamily="mono"
+                      >
+                        {ventaImprimiendo.numeroComprobante}
+                      </Text>
+                    </Flex>
+                    <Flex justify="space-between" align="center" gap="4" py="2">
+                      <Text fontSize="sm" color="ink.500" flexShrink={0}>
+                        Cliente
+                      </Text>
+                      <Text
+                        fontSize="sm"
+                        color="ink.900"
+                        textAlign="right"
+                        minW="0"
+                        truncate
+                      >
+                        {clienteImpresion}
+                      </Text>
+                    </Flex>
+                    <Flex justify="space-between" align="center" gap="4" py="2">
+                      <Text fontSize="sm" color="ink.500">
+                        Emisión
+                      </Text>
+                      <Text fontSize="sm" color="ink.900">
+                        {formatFechaCalendario(ventaImprimiendo.fechaEmision)}
+                      </Text>
+                    </Flex>
+                  </Stack>
+
+                  <Flex
+                    justify="space-between"
+                    align="center"
+                    gap="4"
+                    px="4"
+                    py="3"
+                    bg="surface"
+                    borderTopWidth="1px"
+                    borderStyle="dashed"
+                    borderColor="ink.200"
+                  >
+                    <Box minW="0">
+                      <Text fontSize="sm" fontWeight="medium" color="ink.900">
+                        Total
+                      </Text>
+                      <Text fontSize="xs" color="ink.500" truncate>
+                        {ETIQUETAS_COMPROBANTE[ventaImprimiendo.tipoComprobante] ??
+                          ventaImprimiendo.tipoComprobante}
+                      </Text>
+                    </Box>
+                    <Text
+                      fontSize="xl"
+                      fontWeight="bold"
+                      color="ink.900"
+                      fontVariantNumeric="tabular-nums"
+                    >
+                      {monto(ventaImprimiendo.moneda, ventaImprimiendo.total)}
+                    </Text>
+                  </Flex>
+                </Box>
+              )}
+            </Stack>
+          </DialogBody>
+
+          <DialogFooter
+            px={{ base: "4", md: "6" }}
+            py="4"
+            borderTopWidth="1px"
+            borderColor="ink.200"
+            gap="2"
+            bg="ink.50"
+          >
+            <Button
+              variant="ghost"
+              onClick={() => cerrarImpresion(false)}
+              flex={{ base: "1", sm: "initial" }}
             >
-              <Box minW="0">
-                <Text fontSize="sm" fontWeight="semibold" color="ink.900" truncate>
-                  {ventaImprimiendo.numeroComprobante}
-                </Text>
-                <Text fontSize="xs" color="ink.500">
-                  {formatFechaCalendario(ventaImprimiendo.fechaEmision)}
-                </Text>
-              </Box>
-              <Text
-                fontSize="lg"
-                fontWeight="bold"
-                color="ink.900"
-                fontVariantNumeric="tabular-nums"
-              >
-                {monto(ventaImprimiendo.moneda, ventaImprimiendo.total)}
-              </Text>
-            </Flex>
-          )}
-        </Stack>
-      </FormDialog>
+              Ahora no
+            </Button>
+            <Button
+              colorPalette="brand"
+              onClick={() => cerrarImpresion(true)}
+              flex={{ base: "1", sm: "initial" }}
+            >
+              <Printer size={16} /> Imprimir
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </DialogRoot>
 
       <FormDialog
         abierto={ventaActivando !== null}

@@ -7,6 +7,7 @@ import {
   Heading,
   Input,
   Select,
+  Skeleton,
   Spinner,
   Text,
   Textarea,
@@ -16,6 +17,7 @@ import {
 import {
   ArrowLeft,
   ArrowRight,
+  CalendarCheck,
   CalendarDays,
   Check,
   Clock3,
@@ -30,7 +32,7 @@ import {
   UserPlus,
   X,
 } from "lucide-react";
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 
 import { FormDialog } from "@/components/data/FormDialog";
 import { useBusquedaDiferida } from "@/components/data/Paginacion";
@@ -41,6 +43,7 @@ import {
   DialogRoot,
   DialogTitle,
 } from "@/components/ui/dialog";
+import { SegmentedControl } from "@/components/ui/segmented-control";
 import { toaster } from "@/components/ui/toaster";
 import { PageHeader, Panel } from "@/components/layout/PageHeader";
 import { useAuth } from "@/features/auth/auth.store";
@@ -86,6 +89,29 @@ const ESTADOS: Record<
   cancelada: { etiqueta: "Cancelada", corta: "Cancel.", tono: "danger" },
   no_asistio: { etiqueta: "No asistió", corta: "Inasist.", tono: "gray" },
 };
+
+/** Fondo suave que identifica "hoy" en el calendario. */
+const FONDO_HOY =
+  "color-mix(in srgb, var(--chakra-colors-brand-500) 7%, transparent)";
+
+/**
+ * Animaciones de la agenda: sólo opacidad, transformaciones y sombras. Con
+ * "reducir movimiento" activado quedan estáticas.
+ */
+const CSS_AGENDA = `
+@keyframes vs-ag-latir {
+  0%   { box-shadow: 0 0 0 0 var(--vs-ag-halo, rgba(220,38,38,.5)); }
+  70%  { box-shadow: 0 0 0 6px transparent; }
+  100% { box-shadow: 0 0 0 0 transparent; }
+}
+@keyframes vs-ag-entrada {
+  from { opacity: 0; transform: translateY(6px); }
+  to   { opacity: 1; transform: translateY(0); }
+}
+@media (prefers-reduced-motion: reduce) {
+  .vs-ag-anim { animation: none !important; transition: none !important; }
+}
+`;
 
 function fechaClave(fecha: Date): string {
   const partes = new Intl.DateTimeFormat("en-CA", {
@@ -165,6 +191,31 @@ function etiquetaDia(fecha: Date, opciones: Intl.DateTimeFormatOptions) {
   }).format(fecha);
 }
 
+/** Hora y minuto actuales en la zona horaria de la clínica. */
+function horaEnZona(marca: number): { hora: number; minuto: number } {
+  const partes = new Intl.DateTimeFormat("en-GB", {
+    timeZone: ZONA_AGENDA,
+    hour: "2-digit",
+    minute: "2-digit",
+    hourCycle: "h23",
+  }).formatToParts(new Date(marca));
+  const valor = (tipo: string) =>
+    Number(partes.find((parte) => parte.type === tipo)?.value ?? 0);
+  return { hora: valor("hour"), minuto: valor("minute") };
+}
+
+/** Reloj que se actualiza solo: mantiene al día la marca de "hoy" y "ahora". */
+function useAhora(intervaloMs = 60_000): number {
+  const [ahora, setAhora] = useState(Date.now);
+
+  useEffect(() => {
+    const id = window.setInterval(() => setAhora(Date.now()), intervaloMs);
+    return () => window.clearInterval(id);
+  }, [intervaloMs]);
+
+  return ahora;
+}
+
 function nombreCliente(paciente: PacienteAgenda) {
   const cliente = paciente.cliente;
   if (!cliente) return "Responsable sin registrar";
@@ -204,6 +255,32 @@ function InsigniaEstado({
     >
       {compacta ? definicion.corta : definicion.etiqueta}
     </Badge>
+  );
+}
+
+/** Punto de color del estado; "en curso" late para indicar actividad. */
+function PuntoEstado({ estado }: { estado: EstadoCita }) {
+  const tono = tonoEstado(estado);
+
+  return (
+    <Box
+      className="vs-ag-anim"
+      aria-hidden="true"
+      w="2"
+      h="2"
+      borderRadius="full"
+      flexShrink={0}
+      bg={`${tono}.500`}
+      title={ESTADOS[estado].etiqueta}
+      style={
+        estado === "en_curso"
+          ? ({
+              animation: "vs-ag-latir 1.8s ease-out infinite",
+              "--vs-ag-halo": "rgba(59,130,246,.5)",
+            } as React.CSSProperties)
+          : undefined
+      }
+    />
   );
 }
 
@@ -284,6 +361,12 @@ export function AgendaPage() {
   const citasConfirmadas = citasActivas.filter(
     (cita) => cita.estado === "confirmada",
   );
+  const citasHoy = citasActivas.filter(
+    (cita) => fechaClave(new Date(cita.fechaInicio)) === hoy,
+  );
+  // ¿El período que se está viendo incluye el día de hoy?
+  const inicioHoy = inicioZona(hoy);
+  const periodoIncluyeHoy = desde <= inicioHoy && inicioHoy < hasta;
 
   const collectionVeterinariosFiltro = useMemo(() => {
     return createListCollection({
@@ -370,6 +453,8 @@ export function AgendaPage() {
 
   return (
     <Box>
+      <style>{CSS_AGENDA}</style>
+
       <PageHeader
         titulo="Agenda"
         descripcion="Organizá los turnos del equipo y atendé a cada paciente a tiempo."
@@ -404,7 +489,10 @@ export function AgendaPage() {
       />
 
       <Grid
-        templateColumns={{ base: "1fr", sm: "repeat(3, minmax(0, 1fr))" }}
+        templateColumns={{
+          base: "repeat(2, minmax(0, 1fr))",
+          lg: "repeat(4, minmax(0, 1fr))",
+        }}
         gap="3"
         mb="5"
       >
@@ -414,6 +502,13 @@ export function AgendaPage() {
           nota={vista === "dia" ? "En el día" : "En la agenda"}
           icono={CalendarDays}
           tono="brand"
+        />
+        <Resumen
+          etiqueta="Citas de hoy"
+          valor={periodoIncluyeHoy ? String(citasHoy.length) : "—"}
+          nota={periodoIncluyeHoy ? "Programadas hoy" : "Hoy no está a la vista"}
+          icono={CalendarCheck}
+          tono="info"
         />
         <Resumen
           etiqueta="Pendientes"
@@ -461,12 +556,14 @@ export function AgendaPage() {
                 <ArrowRight size={16} />
               </Button>
             </Flex>
+            {/* Se destaca cuando hoy no está a la vista: es el camino de vuelta. */}
             <Button
               size="sm"
-              variant="ghost"
               colorPalette="brand"
+              variant={periodoIncluyeHoy ? "subtle" : "solid"}
               onClick={() => setFechaSeleccionada(fechaDesdeClave(hoy))}
             >
+              <CalendarCheck size={15} />
               Hoy
             </Button>
             <Heading
@@ -485,28 +582,22 @@ export function AgendaPage() {
             direction={{ base: "column", sm: "row" }}
             w={{ base: "full", lg: "auto" }}
           >
-            <Flex
-              p="1"
-              borderRadius="md"
-              bg="ink.100"
-              role="group"
-              aria-label="Vista de agenda"
+            <SegmentedControl
+              size="sm"
+              value={vista}
+              onValueChange={(detalle) => {
+                const valor = String(detalle.value) as VistaAgenda;
+                if (valor === "dia" || valor === "semana" || valor === "mes") {
+                  setVista(valor);
+                }
+              }}
+              items={[
+                { value: "dia", label: "Día" },
+                { value: "semana", label: "Semana" },
+                { value: "mes", label: "Mes" },
+              ]}
               w={{ base: "full", sm: "auto" }}
-            >
-              {(["dia", "semana", "mes"] as const).map((opcion) => (
-                <Button
-                  key={opcion}
-                  size="xs"
-                  flex="1"
-                  variant={vista === opcion ? "solid" : "ghost"}
-                  color={vista === opcion ? undefined : "ink.600"}
-                  onClick={() => setVista(opcion)}
-                  aria-pressed={vista === opcion}
-                >
-                  {opcion[0].toUpperCase() + opcion.slice(1)}
-                </Button>
-              ))}
-            </Flex>
+            />
 
             <Select.Root
               collection={collectionVeterinariosFiltro}
@@ -573,16 +664,47 @@ export function AgendaPage() {
                   </Text>
                 </Flex>
               ))}
+
+            {/* Cómo se reconoce el día actual en el calendario. */}
+            {vista !== "mes" && periodoIncluyeHoy && (
+              <Flex align="center" gap="1.5" ml={{ md: "auto" }}>
+                <Box
+                  aria-hidden="true"
+                  w="4"
+                  h="0.5"
+                  borderRadius="full"
+                  bg="danger.500"
+                />
+                <Text fontSize="xs" color="ink.600">
+                  Hora actual
+                </Text>
+              </Flex>
+            )}
+            {periodoIncluyeHoy && (
+              <Flex
+                align="center"
+                gap="1.5"
+                ml={vista === "mes" ? { md: "auto" } : undefined}
+              >
+                <Box
+                  aria-hidden="true"
+                  w="3"
+                  h="3"
+                  borderRadius="sm"
+                  borderWidth="2px"
+                  borderColor="brand.500"
+                  bg={FONDO_HOY}
+                />
+                <Text fontSize="xs" color="ink.600">
+                  Hoy
+                </Text>
+              </Flex>
+            )}
           </Flex>
         )}
 
         {consultaCitas.isPending ? (
-          <Flex justify="center" align="center" minH="20rem" gap="3">
-            <Spinner color="brand.500" />
-            <Text fontSize="sm" color="ink.500">
-              Cargando agenda…
-            </Text>
-          </Flex>
+          <EsqueletoAgenda />
         ) : consultaCitas.isError ? (
           <Flex
             direction="column"
@@ -606,26 +728,60 @@ export function AgendaPage() {
               Reintentar
             </Button>
           </Flex>
-        ) : vista === "mes" ? (
-          <CalendarioMes
-            fecha={fechaSeleccionada}
-            citas={citas}
-            hoy={hoy}
-            alSeleccionarDia={(dia) => {
-              setFechaSeleccionada(dia);
-              setVista("dia");
-            }}
-            alSeleccionarCita={setCitaSeleccionada}
-          />
         ) : (
-          <CalendarioTiempo
-            fecha={fechaSeleccionada}
-            vista={vista}
-            citas={citas}
-            puedeCrear={puede("citas.crear")}
-            alSeleccionarHora={abrirNuevaCita}
-            alSeleccionarCita={setCitaSeleccionada}
-          />
+          <>
+            {citas.length === 0 && (
+              <Flex
+                align="center"
+                justify="center"
+                gap="3"
+                wrap="wrap"
+                px="4"
+                py="3"
+                bg="ink.50"
+                borderBottomWidth="1px"
+                borderColor="ink.100"
+              >
+                <CalendarDays size={16} color="var(--chakra-colors-ink-400)" />
+                <Text fontSize="sm" color="ink.600">
+                  No hay citas en este período.
+                  {puede("citas.crear") && " Hacé clic en un horario para agendar."}
+                </Text>
+                {puede("citas.crear") && (
+                  <Button
+                    size="xs"
+                    variant="subtle"
+                    colorPalette="brand"
+                    onClick={() => abrirNuevaCita()}
+                  >
+                    <Plus size={14} />
+                    Agendar cita
+                  </Button>
+                )}
+              </Flex>
+            )}
+
+            {vista === "mes" ? (
+              <CalendarioMes
+                fecha={fechaSeleccionada}
+                citas={citas}
+                alSeleccionarDia={(dia) => {
+                  setFechaSeleccionada(dia);
+                  setVista("dia");
+                }}
+                alSeleccionarCita={setCitaSeleccionada}
+              />
+            ) : (
+              <CalendarioTiempo
+                fecha={fechaSeleccionada}
+                vista={vista}
+                citas={citas}
+                puedeCrear={puede("citas.crear")}
+                alSeleccionarHora={abrirNuevaCita}
+                alSeleccionarCita={setCitaSeleccionada}
+              />
+            )}
+          </>
         )}
 
         {consultaCitas.isFetching && !consultaCitas.isPending && (
@@ -726,30 +882,34 @@ function Resumen({
   valor: string;
   nota: string;
   icono: typeof CalendarDays;
-  tono: "brand" | "warning" | "success";
+  tono: "brand" | "warning" | "success" | "info";
 }) {
   return (
     <Panel padding="4">
       <Flex align="center" justify="space-between" gap="3">
-        <Box>
-          <Text color="ink.500" fontSize="sm">
+        <Box minW={0}>
+          <Text color="ink.500" fontSize="sm" truncate>
             {etiqueta}
           </Text>
-          <Flex align="baseline" gap="2" mt="1">
-            <Heading size="xl" color="ink.900" lineHeight="1">
-              {valor}
-            </Heading>
-            <Text color="ink.500" fontSize="xs">
-              {nota}
-            </Text>
-          </Flex>
+          <Heading
+            size="xl"
+            color="ink.900"
+            lineHeight="1"
+            mt="1.5"
+            fontVariantNumeric="tabular-nums"
+          >
+            {valor}
+          </Heading>
+          <Text color="ink.500" fontSize="xs" mt="1.5" truncate>
+            {nota}
+          </Text>
         </Box>
         <Flex
           align="center"
           justify="center"
           w="11"
           h="11"
-          borderRadius="lg"
+          borderRadius="xl"
           bg={`${tono}.subtle`}
           color={`${tono}.fg`}
           flexShrink={0}
@@ -758,6 +918,45 @@ function Resumen({
         </Flex>
       </Flex>
     </Panel>
+  );
+}
+
+/** Marcador de posición mientras llegan las citas. */
+function EsqueletoAgenda() {
+  return (
+    <Box overflowX="auto">
+      <Box
+        minW="640px"
+        p={{ base: "4", md: "5" }}
+        role="status"
+        aria-label="Cargando agenda"
+      >
+        <Grid templateColumns="72px repeat(7, minmax(0, 1fr))" gap="2" mb="3">
+          <Box />
+          {Array.from({ length: 7 }, (_, indice) => (
+            <Skeleton key={indice} h="12" borderRadius="md" />
+          ))}
+        </Grid>
+        {Array.from({ length: 5 }, (_, fila) => (
+          <Grid
+            key={fila}
+            templateColumns="72px repeat(7, minmax(0, 1fr))"
+            gap="2"
+            mb="2"
+          >
+            <Skeleton h="4" w="10" alignSelf="start" mt="2" />
+            {Array.from({ length: 7 }, (_, columna) => (
+              <Skeleton
+                key={columna}
+                h="14"
+                borderRadius="md"
+                opacity={(fila + columna) % 3 === 0 ? 1 : 0.45}
+              />
+            ))}
+          </Grid>
+        ))}
+      </Box>
+    </Box>
   );
 }
 
@@ -776,12 +975,19 @@ function CalendarioTiempo({
   alSeleccionarHora: (fecha: Date, hora: string) => void;
   alSeleccionarCita: (cita: CitaAgenda) => void;
 }) {
+  // "Hoy" y "ahora" se recalculan solos: la marca sigue correcta aunque la
+  // pantalla quede abierta durante horas o pase la medianoche.
+  const ahora = useAhora();
+  const hoy = fechaClave(new Date(ahora));
+  const { hora: horaAhora, minuto: minutoAhora } = horaEnZona(ahora);
+
   const dias =
     vista === "dia"
       ? [fecha]
       : Array.from({ length: 7 }, (_, indice) =>
           sumarDias(inicioSemana(fecha), indice),
         );
+  const hayHoy = dias.some((dia) => fechaClave(dia) === hoy);
   const horaMinima = Math.min(
     8,
     ...citas.map((cita) => Number(formatHora(cita.fechaInicio).slice(0, 2))),
@@ -818,121 +1024,227 @@ function CalendarioTiempo({
           borderColor="ink.200"
           position="sticky"
           top="0"
-          zIndex="1"
+          zIndex="2"
         >
           <Box />
           {dias.map((dia) => {
+            const esHoy = fechaClave(dia) === hoy;
             const seleccionada = fechaClave(dia) === fechaClave(fecha);
             return (
               <Flex
                 key={fechaClave(dia)}
                 direction="column"
                 align="center"
-                py="3"
+                py="2.5"
                 borderLeftWidth="1px"
                 borderColor="ink.100"
-                bg={seleccionada && vista === "dia" ? "brand.subtle" : "surface"}
+                borderTopWidth="3px"
+                borderTopColor={esHoy ? "brand.500" : "transparent"}
+                bg={
+                  esHoy
+                    ? "brand.subtle"
+                    : seleccionada && vista === "dia"
+                      ? "brand.subtle"
+                      : "surface"
+                }
               >
                 <Text
                   fontSize="xs"
                   fontWeight="semibold"
-                  color="ink.500"
+                  color={esHoy ? "brand.fg" : "ink.500"}
                   textTransform="uppercase"
                 >
                   {etiquetaDia(dia, { weekday: "short" })}
                 </Text>
-                <Text fontSize="lg" fontWeight="bold" color="ink.900">
+                <Flex
+                  align="center"
+                  justify="center"
+                  w="9"
+                  h="9"
+                  mt="0.5"
+                  borderRadius="full"
+                  fontSize="lg"
+                  fontWeight="bold"
+                  bg={esHoy ? "brand.500" : "transparent"}
+                  color={esHoy ? "white" : "ink.900"}
+                  boxShadow={
+                    esHoy
+                      ? "0 4px 12px -2px color-mix(in srgb, var(--chakra-colors-brand-500) 55%, transparent)"
+                      : undefined
+                  }
+                  aria-current={esHoy ? "date" : undefined}
+                >
                   {etiquetaDia(dia, { day: "numeric" })}
-                </Text>
+                </Flex>
+                {esHoy && (
+                  <Badge
+                    size="xs"
+                    variant="solid"
+                    colorPalette="brand"
+                    mt="1"
+                    letterSpacing="0.06em"
+                  >
+                    HOY
+                  </Badge>
+                )}
               </Flex>
             );
           })}
         </Grid>
 
-        {horas.map((hora) => (
-          <Grid
-            key={hora}
-            templateColumns={`72px repeat(${dias.length}, minmax(0, 1fr))`}
-            minH={`${ALTURA_HORA}px`}
-            borderBottomWidth="1px"
-            borderColor="ink.100"
-          >
-            <Flex justify="center" pt="2" color="ink.500" fontSize="xs">
-              {`${String(hora).padStart(2, "0")}:00`}
-            </Flex>
-            {dias.map((dia) => {
-              const llave = `${fechaClave(dia)}-${hora}`;
-              const eventos = citasPorDiaYHora.get(llave) ?? [];
-              return (
-                <Box
-                  key={llave}
-                  position="relative"
-                  p="1"
-                  borderLeftWidth="1px"
-                  borderColor="ink.100"
-                  minW={0}
-                  role={puedeCrear ? "button" : undefined}
-                  tabIndex={puedeCrear ? 0 : undefined}
-                  aria-label={
-                    puedeCrear
-                      ? `Agendar el ${etiquetaDia(dia, { day: "numeric", month: "long" })} a las ${String(hora).padStart(2, "0")}:00`
-                      : undefined
-                  }
-                  cursor={puedeCrear ? "pointer" : "default"}
-                  _hover={puedeCrear ? { bg: "ink.50" } : undefined}
-                  onClick={() =>
-                    puedeCrear &&
-                    eventos.length === 0 &&
-                    alSeleccionarHora(
-                      dia,
-                      `${String(hora).padStart(2, "0")}:00`,
-                    )
-                  }
-                  onKeyDown={(event) => {
-                    if (
+        {horas.map((hora) => {
+          const esHoraActual = hayHoy && hora === horaAhora;
+
+          return (
+            <Grid
+              key={hora}
+              templateColumns={`72px repeat(${dias.length}, minmax(0, 1fr))`}
+              minH={`${ALTURA_HORA}px`}
+              borderBottomWidth="1px"
+              borderColor="ink.100"
+            >
+              <Flex
+                position="relative"
+                justify="center"
+                pt="2"
+                fontSize="xs"
+                fontWeight={esHoraActual ? "bold" : "normal"}
+                color={esHoraActual ? "brand.fg" : "ink.500"}
+              >
+                {`${String(hora).padStart(2, "0")}:00`}
+
+                {/* Hora actual, en el margen izquierdo, a la altura de la línea. */}
+                {esHoraActual && (
+                  <Box
+                    aria-hidden="true"
+                    position="absolute"
+                    right="1.5"
+                    px="1.5"
+                    py="0.5"
+                    borderRadius="sm"
+                    bg="danger.500"
+                    color="white"
+                    fontSize="2xs"
+                    fontWeight="bold"
+                    lineHeight="1.2"
+                    zIndex="1"
+                    style={{
+                      top: `${(minutoAhora / 60) * 100}%`,
+                      transform: "translateY(-50%)",
+                    }}
+                  >
+                    {`${String(horaAhora).padStart(2, "0")}:${String(minutoAhora).padStart(2, "0")}`}
+                  </Box>
+                )}
+              </Flex>
+
+              {dias.map((dia) => {
+                const claveDiaActual = fechaClave(dia);
+                const esHoy = claveDiaActual === hoy;
+                const transcurrida = esHoy && hora < horaAhora;
+                const llave = `${claveDiaActual}-${hora}`;
+                const eventos = citasPorDiaYHora.get(llave) ?? [];
+                const mostrarLineaAhora = esHoy && hora === horaAhora;
+
+                return (
+                  <Box
+                    key={llave}
+                    position="relative"
+                    p="1"
+                    borderLeftWidth="1px"
+                    borderColor={esHoy ? "brand.muted" : "ink.100"}
+                    // Hoy: las horas que faltan se tiñen de la marca y las que ya
+                    // pasaron se atenúan, para ver de un vistazo "lo que resta".
+                    bg={transcurrida ? "ink.50" : esHoy ? FONDO_HOY : undefined}
+                    minW={0}
+                    role={puedeCrear ? "button" : undefined}
+                    tabIndex={puedeCrear ? 0 : undefined}
+                    aria-label={
+                      puedeCrear
+                        ? `Agendar el ${etiquetaDia(dia, { day: "numeric", month: "long" })} a las ${String(hora).padStart(2, "0")}:00`
+                        : undefined
+                    }
+                    cursor={puedeCrear ? "pointer" : "default"}
+                    _hover={puedeCrear ? { bg: "ink.50" } : undefined}
+                    onClick={() =>
                       puedeCrear &&
                       eventos.length === 0 &&
-                      (event.key === "Enter" || event.key === " ")
-                    ) {
-                      event.preventDefault();
                       alSeleccionarHora(
                         dia,
                         `${String(hora).padStart(2, "0")}:00`,
-                      );
+                      )
                     }
-                  }}
-                >
-                  <Flex direction="column" gap="1">
-                    {eventos.map((cita) => (
-                      <TarjetaCita
-                        key={cita.id}
-                        cita={cita}
-                        compacta={vista === "semana"}
-                        onClick={() => alSeleccionarCita(cita)}
-                      />
-                    ))}
-                  </Flex>
-                  {puedeCrear && eventos.length === 0 && (
-                    <Flex
-                      align="center"
-                      justify="center"
-                      h="full"
-                      minH="54px"
-                      color="ink.300"
-                      opacity="0"
-                      transition="opacity 0.15s ease"
-                      _groupHover={{ opacity: 1 }}
-                      _hover={{ opacity: 1 }}
-                      pointerEvents="none"
-                    >
-                      <Plus size={15} />
+                    onKeyDown={(event) => {
+                      if (
+                        puedeCrear &&
+                        eventos.length === 0 &&
+                        (event.key === "Enter" || event.key === " ")
+                      ) {
+                        event.preventDefault();
+                        alSeleccionarHora(
+                          dia,
+                          `${String(hora).padStart(2, "0")}:00`,
+                        );
+                      }
+                    }}
+                  >
+                    {mostrarLineaAhora && (
+                      <Box
+                        aria-hidden="true"
+                        position="absolute"
+                        left="0"
+                        right="0"
+                        zIndex="1"
+                        pointerEvents="none"
+                        style={{ top: `${(minutoAhora / 60) * 100}%` }}
+                      >
+                        <Box h="2px" bg="danger.500" />
+                        <Box
+                          className="vs-ag-anim"
+                          position="absolute"
+                          left="-5px"
+                          top="-4px"
+                          w="10px"
+                          h="10px"
+                          borderRadius="full"
+                          bg="danger.500"
+                          style={{ animation: "vs-ag-latir 2s ease-out infinite" }}
+                        />
+                      </Box>
+                    )}
+
+                    <Flex direction="column" gap="1">
+                      {eventos.map((cita) => (
+                        <TarjetaCita
+                          key={cita.id}
+                          cita={cita}
+                          compacta={vista === "semana"}
+                          onClick={() => alSeleccionarCita(cita)}
+                        />
+                      ))}
                     </Flex>
-                  )}
-                </Box>
-              );
-            })}
-          </Grid>
-        ))}
+                    {puedeCrear && eventos.length === 0 && (
+                      <Flex
+                        align="center"
+                        justify="center"
+                        h="full"
+                        minH="54px"
+                        color="ink.300"
+                        opacity="0"
+                        transition="opacity 0.15s ease"
+                        _groupHover={{ opacity: 1 }}
+                        _hover={{ opacity: 1 }}
+                        pointerEvents="none"
+                      >
+                        <Plus size={15} />
+                      </Flex>
+                    )}
+                  </Box>
+                );
+              })}
+            </Grid>
+          );
+        })}
       </Box>
     </Box>
   );
@@ -948,6 +1260,9 @@ function TarjetaCita({
   onClick: () => void;
 }) {
   const color = colorMotivoCita(cita);
+  const cancelada = cita.estado === "cancelada";
+  const cerrada = ["atendida", "no_asistio"].includes(cita.estado);
+
   return (
     <Box
       as="button"
@@ -955,31 +1270,50 @@ function TarjetaCita({
       textAlign="left"
       borderLeftWidth="3px"
       borderLeftColor={color}
-      borderRadius="sm"
+      borderRadius="md"
       bg={
-        cita.estado === "cancelada"
+        cancelada
           ? "ink.50"
-          : `color-mix(in srgb, ${color} 12%, var(--chakra-colors-surface))`
+          : `color-mix(in srgb, ${color} 13%, var(--chakra-colors-surface))`
       }
       px="2"
       py="1.5"
       color="ink.800"
-      opacity={cita.estado === "cancelada" ? 0.65 : 1}
+      opacity={cancelada ? 0.6 : cerrada ? 0.85 : 1}
+      boxShadow="xs"
       transition="all 0.12s ease"
-      _hover={{ boxShadow: "sm", transform: "translateY(-1px)" }}
+      _hover={{ boxShadow: "md", transform: "translateY(-1px)" }}
+      _focusVisible={{
+        outline: "2px solid",
+        outlineColor: "brand.500",
+        outlineOffset: "1px",
+      }}
       onClick={(event) => {
         event.stopPropagation();
         onClick();
       }}
       aria-label={`${formatHora(cita.fechaInicio)} ${cita.paciente.nombre}, ${nombreMotivoCita(cita)}, ${ESTADOS[cita.estado].etiqueta}`}
+      title={`${ESTADOS[cita.estado].etiqueta} · ${cita.paciente.nombre}`}
     >
-      <Flex align="center" justify="space-between" gap="1">
+      <Flex align="center" gap="1.5">
+        <PuntoEstado estado={cita.estado} />
         <Text fontSize="xs" fontWeight="bold" flexShrink={0}>
           {formatHora(cita.fechaInicio)}
+          {!compacta && `–${formatHora(cita.fechaFin)}`}
         </Text>
-        <InsigniaEstado estado={cita.estado} compacta={compacta} />
+        {!compacta && (
+          <Box ml="auto">
+            <InsigniaEstado estado={cita.estado} />
+          </Box>
+        )}
       </Flex>
-      <Text fontSize="xs" fontWeight="semibold" truncate mt="0.5">
+      <Text
+        fontSize="xs"
+        fontWeight="semibold"
+        truncate
+        mt="0.5"
+        textDecoration={cancelada ? "line-through" : undefined}
+      >
         {cita.paciente.nombre}
       </Text>
       <Text fontSize="xs" color="ink.600" truncate>
@@ -997,16 +1331,16 @@ function TarjetaCita({
 function CalendarioMes({
   fecha,
   citas,
-  hoy,
   alSeleccionarDia,
   alSeleccionarCita,
 }: {
   fecha: Date;
   citas: CitaAgenda[];
-  hoy: string;
   alSeleccionarDia: (dia: Date) => void;
   alSeleccionarCita: (cita: CitaAgenda) => void;
 }) {
+  const ahora = useAhora();
+  const hoy = fechaClave(new Date(ahora));
   const primerDia = new Date(
     Date.UTC(fecha.getUTCFullYear(), fecha.getUTCMonth(), 1, 12),
   );
@@ -1015,11 +1349,13 @@ function CalendarioMes({
     sumarDias(primerDia, indice - desplazamiento + 1),
   );
   const diasSemana = ["Lun", "Mar", "Mié", "Jue", "Vie", "Sáb", "Dom"];
+  // Columna (0 = lunes) del día actual, para resaltar también su encabezado.
+  const columnaHoy = dias.findIndex((dia) => claveDeDia(dia) === hoy);
 
   return (
     <Box p={{ base: "2", md: "4" }} overflowX="auto">
       <Grid minW="660px" templateColumns="repeat(7, minmax(0, 1fr))">
-        {diasSemana.map((dia) => (
+        {diasSemana.map((dia, indice) => (
           <Text
             key={dia}
             py="2"
@@ -1027,7 +1363,11 @@ function CalendarioMes({
             textTransform="uppercase"
             fontSize="xs"
             fontWeight="semibold"
-            color="ink.500"
+            color={
+              columnaHoy >= 0 && columnaHoy % 7 === indice
+                ? "brand.fg"
+                : "ink.500"
+            }
           >
             {dia}
           </Text>
@@ -1042,26 +1382,47 @@ function CalendarioMes({
           return (
             <Box
               key={clave}
+              position="relative"
               minH={{ base: "5.5rem", md: "7.5rem" }}
               p="1.5"
               borderTopWidth="1px"
               borderLeftWidth="1px"
               borderColor="ink.100"
-              bg={delMes ? "surface" : "ink.50"}
-              opacity={delMes ? 1 : 0.55}
+              bg={esHoy ? FONDO_HOY : delMes ? "surface" : "ink.50"}
+              opacity={delMes || esHoy ? 1 : 0.55}
+              // Hoy: marco de la marca por dentro de la celda.
+              boxShadow={
+                esHoy
+                  ? "inset 0 0 0 2px var(--chakra-colors-brand-500)"
+                  : undefined
+              }
             >
-              <Button
-                size="xs"
-                variant={esHoy ? "solid" : "ghost"}
-                color={esHoy ? undefined : "ink.600"}
-                minW="7"
-                h="7"
-                borderRadius="full"
-                onClick={() => alSeleccionarDia(dia)}
-                aria-label={`Ver agenda del ${etiquetaDia(dia, { day: "numeric", month: "long" })}`}
-              >
-                {etiquetaDia(dia, { day: "numeric" })}
-              </Button>
+              <Flex align="center" justify="space-between" gap="1">
+                <Button
+                  size="xs"
+                  variant={esHoy ? "solid" : "ghost"}
+                  colorPalette={esHoy ? "brand" : undefined}
+                  color={esHoy ? undefined : "ink.600"}
+                  minW="7"
+                  h="7"
+                  borderRadius="full"
+                  onClick={() => alSeleccionarDia(dia)}
+                  aria-label={`Ver agenda del ${etiquetaDia(dia, { day: "numeric", month: "long" })}`}
+                  aria-current={esHoy ? "date" : undefined}
+                >
+                  {etiquetaDia(dia, { day: "numeric" })}
+                </Button>
+                {esHoy && (
+                  <Badge
+                    size="xs"
+                    variant="solid"
+                    colorPalette="brand"
+                    letterSpacing="0.06em"
+                  >
+                    HOY
+                  </Badge>
+                )}
+              </Flex>
               <Flex direction="column" gap="1" mt="1">
                 {eventosDia.slice(0, 3).map((cita) => (
                   <Box
@@ -1075,23 +1436,37 @@ function CalendarioMes({
                     borderLeftWidth="2px"
                     borderLeftColor={colorMotivoCita(cita)}
                     bg={`color-mix(in srgb, ${colorMotivoCita(cita)} 12%, var(--chakra-colors-surface))`}
+                    opacity={cita.estado === "cancelada" ? 0.6 : 1}
                     onClick={() => alSeleccionarCita(cita)}
                     _hover={{ bg: "brand.muted" }}
                     aria-label={`${formatHora(cita.fechaInicio)} ${cita.paciente.nombre}, ${nombreMotivoCita(cita)}. Estado: ${ESTADOS[cita.estado].etiqueta}`}
                     title={`${ESTADOS[cita.estado].etiqueta}: ${cita.paciente.nombre}`}
                   >
-                    <Flex align="center" justify="space-between" gap="1">
-                      <Text fontSize="xs" fontWeight="semibold" truncate>
+                    <Flex align="center" gap="1.5">
+                      <PuntoEstado estado={cita.estado} />
+                      <Text
+                        fontSize="xs"
+                        fontWeight="semibold"
+                        truncate
+                        textDecoration={
+                          cita.estado === "cancelada" ? "line-through" : undefined
+                        }
+                      >
                         {formatHora(cita.fechaInicio)} · {cita.paciente.nombre}
                       </Text>
-                      <InsigniaEstado estado={cita.estado} compacta />
                     </Flex>
                   </Box>
                 ))}
                 {eventosDia.length > 3 && (
-                  <Text fontSize="xs" color="ink.500" px="1">
+                  <Button
+                    size="2xs"
+                    variant="ghost"
+                    colorPalette="brand"
+                    justifyContent="flex-start"
+                    onClick={() => alSeleccionarDia(dia)}
+                  >
                     +{eventosDia.length - 3} más
-                  </Text>
+                  </Button>
                 )}
               </Flex>
             </Box>
