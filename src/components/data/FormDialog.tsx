@@ -1,6 +1,6 @@
 import { Box, Button, Flex, chakra } from "@chakra-ui/react";
 import { X } from "lucide-react";
-import { useEffect, type ReactNode } from "react";
+import type { ReactNode } from "react";
 
 import {
   DialogBody,
@@ -75,19 +75,6 @@ export function FormDialog({
   ancho = "md",
   bloquearCierre,
 }: FormDialogProps) {
-  // Bloquea el scroll del fondo mientras el diálogo está abierto. Sin esto, en
-  // móvil el contenido de atrás sigue desplazándose bajo el overlay.
-  useEffect(() => {
-    if (!abierto) return;
-
-    const overflowPrevio = document.body.style.overflow;
-    document.body.style.overflow = "hidden";
-
-    return () => {
-      document.body.style.overflow = overflowPrevio;
-    };
-  }, [abierto]);
-
   const cerrarNoGuardando = () => {
     if (bloquearCierre || guardando) return;
     onClose();
