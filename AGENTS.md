@@ -32,10 +32,7 @@ Interfaz en español para una clínica veterinaria paraguaya. Consume la API en
 
 ## Tests y verificación
 
-- Vitest + jsdom; setup en `src/test/setup.ts`. Para componentes usá `renderConChakra` de `src/test/utils.tsx` (`conRouter`, `conQuery`).
-- `npm test`, un archivo: `npx vitest run src/features/ventas/ventas.calculo.test.ts`.
-- `npm run typecheck` (`tsc -b`), `npm run lint` (oxlint), `npm run build`.
-- Los tests de cálculo puro no montan componentes; los de formulario sí y necesitan los providers.
+- No ejecutes ni analices archivos de test
 
 ## Estado actual
 
