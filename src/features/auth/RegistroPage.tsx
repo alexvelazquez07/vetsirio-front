@@ -18,18 +18,16 @@ import {
   Lock,
   User,
 } from "lucide-react";
-import { useEffect, useState } from "react";
+import { useState } from "react";
 import { useForm, useWatch } from "react-hook-form";
 import { Link, useNavigate } from "react-router-dom";
 
 import logoVetSirio from "@/assets/img/08_app_icon_192x192.png";
 import { Alert } from "@/components/ui/alert";
+import { toaster } from "@/components/ui/toaster";
 import { guardarEmailRecordado } from "@/features/auth/emailRecordado";
 import { http } from "@/services/api";
 import { registroSchema, type RegistroForm } from "@/lib/validaciones";
-
-/** Cuánto se queda el mensaje de éxito antes de saltar solo al acceso. */
-const MS_ANTES_DEL_ACCESO = 2500;
 
 /**
  * Requisitos de `passwordSchema`, con la misma regla que valida Zod y el
@@ -73,8 +71,6 @@ export function RegistroPage() {
   const [paso, setPaso] = useState<1 | 2>(1);
   const [mostrarPassword, setMostrarPassword] = useState(false);
   const [errorGeneral, setErrorGeneral] = useState<string | null>(null);
-  const [exito, setExito] = useState<string | null>(null);
-  const [emailRegistrado, setEmailRegistrado] = useState<string | null>(null);
 
   const {
     control,
@@ -105,27 +101,6 @@ export function RegistroPage() {
   // repintarse en cada tecla, no sólo al salir del campo.
   const passwordActual = useWatch({ control, name: "password" }) ?? "";
 
-  // Cuando la cuenta se creó, el aviso se lee unos segundos y después se salta
-  // solo al acceso. El timer vive en un efecto para poder cancelarlo si la
-  // persona se va antes (o si el componente se desmonta).
-  useEffect(() => {
-    if (!exito) return;
-
-    // El botón de envío está al final del formulario: sin esto el aviso de
-    // éxito queda fuera de pantalla justo cuando hay que leerlo.
-    window.scrollTo({ top: 0, behavior: "smooth" });
-
-    const temporizador = window.setTimeout(() => {
-      navegar("/login?registrado=1", { replace: true });
-    }, MS_ANTES_DEL_ACCESO);
-
-    return () => window.clearTimeout(temporizador);
-  }, [exito, navegar]);
-
-  const irAlAcceso = () => {
-    navegar("/login?registrado=1", { replace: true });
-  };
-
   const avanzar = async () => {
     const valido = await trigger([
       "ruc",
@@ -145,14 +120,23 @@ export function RegistroPage() {
     setErrorGeneral(null);
 
     try {
-      const respuesta = await http.post<{ mensaje: string }>("/auth/registro", datos);
+      await http.post<{ mensaje: string }>("/auth/registro", datos);
 
       // La cuenta ya existe: dejamos el correo listo en el acceso para que no
-      // tenga que volver a escribirlo. Se guarda antes de redirigir porque el
+      // tenga que volver a escribirlo. Se guarda antes de navegar porque el
       // login lo lee de `localStorage` al montarse.
       guardarEmailRecordado(datos.email);
-      setEmailRegistrado(datos.email);
-      setExito(respuesta.mensaje);
+
+      // El aviso de éxito es una notificación lateral (toast), no una leyenda
+      // dentro del formulario. Como el `Toaster` vive en la raíz de la app,
+      // sigue visible después de navegar al acceso: no hace falta demorar la
+      // redirección para que se lea.
+      toaster.success({
+        title: "¡Cuenta creada!",
+        description: `Ya podés ingresar con ${datos.email}.`,
+      });
+
+      navegar("/login?registrado=1", { replace: true });
     } catch (error) {
       setErrorGeneral(
         error instanceof Error
@@ -254,34 +238,6 @@ export function RegistroPage() {
           {errorGeneral && (
             <Alert status="error" rounded="md" mb="5">
               {errorGeneral}
-            </Alert>
-          )}
-
-          {exito && (
-            <Alert
-              status="success"
-              rounded="md"
-              mb="5"
-              title="¡Cuenta creada!"
-              endElement={
-                <Button
-                  size="sm"
-                  variant="outline"
-                  onClick={irAlAcceso}
-                  flexShrink={0}
-                >
-                  Ir al acceso
-                </Button>
-              }
-            >
-              {exito}
-              {emailRegistrado && (
-                <>
-                  {" "}
-                  Dejamos <b>{emailRegistrado}</b> cargado en el acceso.
-                </>
-              )}{" "}
-              Redirigiendo…
             </Alert>
           )}
 
@@ -490,7 +446,7 @@ export function RegistroPage() {
                       bg="brand.500"
                       color="white"
                       fontWeight="semibold"
-                      disabled={isSubmitting || exito !== null}
+                      disabled={isSubmitting}
                       _hover={{ bg: "brand.600" }}
                     >
                       {isSubmitting ? (
