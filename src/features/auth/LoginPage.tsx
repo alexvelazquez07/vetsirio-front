@@ -225,18 +225,6 @@ export function LoginPage() {
             Ingresá con el correo de tu veterinaria.
           </Text>
 
-          {registrado && !errorGeneral && (
-            <Alert status="success" rounded="md" mt="5" title="¡Cuenta creada!">
-              {emailRecordado ? (
-                <>
-                  Ya podés ingresar con <b>{emailRecordado}</b>.
-                </>
-              ) : (
-                "Ya podés iniciar sesión."
-              )}
-            </Alert>
-          )}
-
           {sesionExpirada && !errorGeneral && (
             <Alert status="warning" rounded="md" mt="5">
               Tu sesión venció. Iniciá sesión nuevamente.
