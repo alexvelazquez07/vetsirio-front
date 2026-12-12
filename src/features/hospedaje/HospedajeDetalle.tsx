@@ -71,7 +71,7 @@ import {
   AvatarMascota,
   VisorFotoMascota,
   type FotoPaciente,
-} from "./HospedajePartes";
+} from "@/components/data/FotoMascota";
 import {
   fechaCalendario,
   fechaHora,
@@ -734,13 +734,13 @@ function AltaDialog({
       descripcion={`Registrá el alta de ${paciente}. Después de cerrar, la estadía queda sólo para consulta.`}
       textoConfirmar="Confirmar alta"
       guardando={alta.isPending}
+      bloquearCierre={alta.isPending}
       onConfirmar={() => {
         const formulario = document.getElementById(
           "hospedaje-alta-form",
         ) as HTMLFormElement | null;
         formulario?.requestSubmit();
       }}
-      bloquearCierre
     >
       <form id="hospedaje-alta-form" onSubmit={enviar}>
         <Stack gap="4">

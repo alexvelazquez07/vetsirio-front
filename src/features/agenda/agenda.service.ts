@@ -21,6 +21,7 @@ export interface VeterinarioAgenda {
 export interface PacienteAgenda {
   id: number;
   nombre: string;
+  fotoUrl: string | null;
   especie: { nombre: string; icono: string | null } | null;
   cliente: {
     id: number;

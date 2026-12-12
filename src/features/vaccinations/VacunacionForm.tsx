@@ -1,5 +1,4 @@
 import {
-  Avatar,
   Badge,
   Box,
   Button,
@@ -268,20 +267,6 @@ function Atajos({
         );
       })}
     </Flex>
-  );
-}
-
-function AvatarPaciente({
-  nombre,
-  size = "md",
-}: {
-  nombre: string;
-  size?: "sm" | "md" | "lg";
-}) {
-  return (
-    <Avatar.Root size={size} colorPalette="brand" flexShrink={0}>
-      <Avatar.Fallback name={nombre} />
-    </Avatar.Root>
   );
 }
 
@@ -623,7 +608,17 @@ export function VacunacionForm({
                       bg="brand.subtle"
                       borderRadius="lg"
                     >
-                      <AvatarPaciente nombre={pacienteSeleccionado.nombre} size="lg" />
+                      <AvatarMascota
+                        nombre={pacienteSeleccionado.nombre}
+                        fotoUrl={pacienteSeleccionado.fotoUrl}
+                        size="lg"
+                        detalle={[
+                          pacienteSeleccionado.especie?.nombre,
+                          nombreResponsable(pacienteSeleccionado),
+                        ]
+                          .filter(Boolean)
+                          .join(" · ")}
+                      />
                       <Box minW="0" flex="1">
                         <Flex align="center" gap="2" wrap="wrap">
                           <Text fontWeight="semibold" color="brand.fg" truncate>
@@ -750,7 +745,17 @@ export function VacunacionForm({
                                 borderRadius="md"
                                 bg={activo ? "brand.subtle" : "transparent"}
                               >
-                                <AvatarPaciente nombre={paciente.nombre} size="sm" />
+                                <AvatarMascota
+                                  nombre={paciente.nombre}
+                                  fotoUrl={paciente.fotoUrl}
+                                  size="sm"
+                                  detalle={[
+                                    paciente.especie?.nombre,
+                                    nombreResponsable(paciente),
+                                  ]
+                                    .filter(Boolean)
+                                    .join(" · ")}
+                                />
                                 <Box minW="0">
                                   <Text fontSize="sm" fontWeight="semibold" color="ink.900" truncate>
                                     {paciente.nombre}
