@@ -10,17 +10,15 @@ import {
   Text,
 } from "@chakra-ui/react";
 import { zodResolver } from "@hookform/resolvers/zod";
-import { useQueryClient } from "@tanstack/react-query";
-import { Eye, EyeOff, KeyRound, Lock, LogOut } from "lucide-react";
+import { ArrowLeft, Eye, EyeOff, KeyRound, Lock, LogOut } from "lucide-react";
 import { useState } from "react";
 import { useForm, type Resolver } from "react-hook-form";
-import { useNavigate } from "react-router-dom";
+import { Link, useNavigate } from "react-router-dom";
 
 import { Alert } from "@/components/ui/alert";
 import { toaster } from "@/components/ui/toaster";
 import { useAuth } from "@/features/auth/auth.store";
 import { http } from "@/services/api";
-import type { RespuestaPerfil } from "@/types/dominio";
 import { useLogoVetSirio } from "@/features/auth/useLogoVetSirio";
 import {
   cambiarPasswordSchema,
@@ -39,7 +37,6 @@ export function CambiarPasswordPage() {
   const logoVetSirio = useLogoVetSirio();
   const { usuario, logout, limpiarSesion } = useAuth();
   const navegar = useNavigate();
-  const queryClient = useQueryClient();
 
   const [errorGeneral, setErrorGeneral] = useState<string | null>(null);
   const [saliendo, setSaliendo] = useState(false);
@@ -67,30 +64,20 @@ export function CambiarPasswordPage() {
     setErrorGeneral(null);
 
     try {
-      const respuesta = await http.post<{ mensaje: string }>(
-        "/auth/cambiar-password",
-        datos,
-      );
-
-      // El backend ya marcó debeCambiarPassword=false. Reflejarlo en el perfil
-      // cacheado evita que RutaPrivada vuelva a mandar a esta pantalla.
-      queryClient.setQueryData<RespuestaPerfil | null>(
-        ["auth", "perfil"],
-        (anterior) => {
-          if (!anterior) return anterior ?? null;
-
-          return {
-            ...anterior,
-            usuario: { ...anterior.usuario, debeCambiarPassword: false },
-          };
-        },
-      );
+      await http.post<{ mensaje: string }>("/auth/cambiar-password", datos);
 
       toaster.success({
         title: "Contraseña actualizada",
-        description: respuesta.mensaje,
+        description:
+          "Por seguridad, iniciá sesión de nuevo con tu contraseña nueva.",
       });
-      navegar("/", { replace: true });
+
+      // La clave anterior ya no sirve. En vez de dejar la sesión abierta con
+      // la clave vieja, cerramos la sesión local y del servidor para obligar
+      // a entrar de nuevo con la contraseña recién elegida.
+      await logout();
+      limpiarSesion();
+      navegar("/login?clave-cambiada=1", { replace: true });
     } catch (error) {
       setErrorGeneral(
         error instanceof Error
@@ -239,7 +226,22 @@ export function CambiarPasswordPage() {
           </chakra.form>
         </Box>
 
-        <Flex justify="center" mt="5">
+        <Flex justify="center" mt="5" gap="2" wrap="wrap">
+          {/* Quien entró con una clave temporal no puede volver al sistema
+              hasta cambiarla: RutaPrivada lo devolvería acá. Para el resto,
+              este enlace evita quedar atrapado si abrió la pantalla por
+              error. */}
+          {!obligatorio && (
+            <Button asChild variant="ghost" size="sm" color="ink.600">
+              <Link to="/">
+                <Flex align="center" gap="2">
+                  <ArrowLeft size={15} />
+                  <Text>Volver al inicio</Text>
+                </Flex>
+              </Link>
+            </Button>
+          )}
+
           <Button
             variant="ghost"
             size="sm"

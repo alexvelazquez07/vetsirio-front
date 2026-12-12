@@ -138,6 +138,7 @@ export function LoginPage() {
   const sesionExpirada = parametros.get("sesion") === "expirada";
   const registrado = parametros.get("registrado") === "1";
   const restablecido = parametros.get("restablecido") === "1";
+  const claveCambiada = parametros.get("clave-cambiada") === "1";
 
   const enviar = handleSubmit(async (datos) => {
     setErrorGeneral(null);
@@ -234,6 +235,12 @@ export function LoginPage() {
           {restablecido && !errorGeneral && (
             <Alert status="success" rounded="md" mt="5">
               Tu contraseña se actualizó. Ya podés iniciar sesión.
+            </Alert>
+          )}
+
+          {claveCambiada && !errorGeneral && (
+            <Alert status="success" rounded="md" mt="5">
+              Tu contraseña se actualizó. Iniciá sesión con tu contraseña nueva.
             </Alert>
           )}
 
