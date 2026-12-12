@@ -42,6 +42,7 @@ import { mensajeDeError } from "@/features/clients/clients.service";
 import { urlFotoPaciente } from "@/features/patients/patients.service";
 import { ApiError, api } from "@/services/api";
 import type { RespuestaUpload, Vacunacion } from "@/types/dominio";
+import { AvatarMascota } from "@/components/data/FotoMascota";
 import {
   useActualizarVacunacion,
   useBuscarPacientesVacunacion,
@@ -326,6 +327,7 @@ export function VacunacionForm({
       nombre: vacunacion.paciente.nombre,
       especie: vacunacion.paciente.especie,
       cliente: vacunacion.paciente.cliente,
+      fotoUrl: vacunacion.paciente.fotoUrl
     };
     setPacienteSeleccionado(paciente);
     setTextoPaciente(paciente.nombre);
