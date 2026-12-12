@@ -512,6 +512,95 @@ export interface GroomingSesion {
   } | null;
 }
 
+export type TipoHospedaje =
+  | "cirugia"
+  | "tratamiento"
+  | "hospedaje"
+  | "observacion"
+  | "otro";
+
+export type EstadoHospedaje =
+  | "internado"
+  | "observacion"
+  | "alta"
+  | "fallecido"
+  | "cancelado";
+
+export type TipoCuidadoHospedaje =
+  | "control"
+  | "alimentacion"
+  | "medicacion"
+  | "eliminacion"
+  | "nota";
+
+export interface HospedajeCuidado {
+  id: number;
+  hospedajeId: number;
+  usuarioId: number;
+  tipo: TipoCuidadoHospedaje;
+  fecha: string;
+  pesoKg: string | number | null;
+  temperatura: string | number | null;
+  frecuenciaCardiaca: number | null;
+  frecuenciaRespiratoria: number | null;
+  estadoAnimo: string | null;
+  descripcion: string | null;
+  creadoEn: string;
+  usuario: Pick<Usuario, "id" | "nombre" | "apellido">;
+}
+
+export interface Hospedaje {
+  id: number;
+  pacienteId: number;
+  veterinarioId: number | null;
+  creadoPorId: number;
+  tipo: TipoHospedaje;
+  estado: EstadoHospedaje;
+  motivo: string;
+  diagnostico: string | null;
+  fechaIngreso: string;
+  fechaAlta: string | null;
+  altaPrevista: string | null;
+  jaula: string | null;
+  sector: string | null;
+  requiereAislamiento: boolean;
+  pesoIngresoKg: string | number | null;
+  temperaturaIngreso: string | number | null;
+  tarifaDiaria: string | number | null;
+  contactoEmergenciaNombre: string | null;
+  contactoEmergenciaTelefono: string | null;
+  autorizaRetiro: string | null;
+  pertenencias: string | null;
+  indicaciones: string | null;
+  observaciones: string | null;
+  motivoAlta: string | null;
+  indicacionesAlta: string | null;
+  creadoEn: string;
+  actualizadoEn: string;
+  diasHospedado: number;
+  totalEstimado: number | null;
+  paciente: Pick<
+    Paciente,
+    "id" | "nombre" | "especie" | "cliente"
+  > & {
+    sexo?: Paciente["sexo"];
+    pesoKg?: Paciente["pesoKg"];
+    fotoUrl?: string | null;
+    alergias?: string | null;
+    notas?: string | null;
+  };
+  veterinario: Pick<
+    Usuario,
+    "id" | "nombre" | "apellido" | "especialidad"
+  > | null;
+  creadoPor: Pick<Usuario, "id" | "nombre" | "apellido">;
+  _count: { cuidados: number };
+}
+
+export interface HospedajeDetalle extends Hospedaje {
+  cuidados: HospedajeCuidado[];
+}
+
 export interface CategoriaProducto {
   id: number;
   nombre: string;
