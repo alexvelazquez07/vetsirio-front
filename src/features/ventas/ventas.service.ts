@@ -318,21 +318,15 @@ export async function buscarProductoPorCodigoVenta(codigo: string): Promise<Prod
   const codigoNormalizado = codigo.trim().toUpperCase();
   if (!codigoNormalizado) return null;
 
-  const query = new URLSearchParams({
-    busqueda: codigoNormalizado,
-    porPagina: "5",
-    ordenarPor: "codigo",
-    direccion: "asc",
-  });
-  const respuesta = await http.get<RespuestaPaginada<Producto>>(
-    `/productos?${query.toString()}`,
+  // Resolución exacta: el lector de código de barras envía el código completo y
+  // el backend lo busca en `codigo`, `codigoBarras` y `codigoSifen`. Una
+  // búsqueda parcial podría devolver otro producto con el mismo prefijo.
+  const query = new URLSearchParams({ codigo: codigoNormalizado });
+  const respuesta = await http.get<{ producto: Producto | null }>(
+    `/productos/por-codigo?${query.toString()}`,
   );
 
-  return (
-    respuesta.items.find(
-      (producto) => producto.codigo.trim().toUpperCase() === codigoNormalizado,
-    ) ?? null
-  );
+  return respuesta.producto ?? null;
 }
 
 export function useBuscarServiciosVenta(
@@ -375,23 +369,12 @@ export async function buscarServicioPorCodigoVenta(
   const codigoNormalizado = codigo.trim().toUpperCase();
   if (!codigoNormalizado) return null;
 
-  const query = new URLSearchParams({
-    busqueda: codigoNormalizado,
-    porPagina: "5",
-    ordenarPor: "nombre",
-    direccion: "asc",
-  });
-  const respuesta = await http.get<RespuestaPaginada<Servicio>>(
-    `/servicios?${query.toString()}`,
+  const query = new URLSearchParams({ codigo: codigoNormalizado });
+  const respuesta = await http.get<{ servicio: Servicio | null }>(
+    `/servicios/por-codigo?${query.toString()}`,
   );
 
-  return (
-    respuesta.items.find((servicio) => {
-      const codigoServicio = servicio.codigo?.trim().toUpperCase();
-      const nombre = servicio.nombre.trim().toUpperCase();
-      return codigoServicio === codigoNormalizado || nombre === codigoNormalizado;
-    }) ?? null
-  );
+  return respuesta.servicio ?? null;
 }
 
 export function useCrearVenta() {
