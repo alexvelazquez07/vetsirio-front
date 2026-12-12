@@ -3,6 +3,7 @@ import {
   Activity,
   BadgeDollarSign,
   Banknote,
+  BedDouble,
   Boxes,
   CalendarDays,
   ChartColumn,
@@ -99,6 +100,12 @@ export const MENU: GrupoMenu[] = [
         ruta: "/tratamientos",
         icono: ClipboardList,
         permiso: "tratamientos.ver",
+      },
+      {
+        etiqueta: "Hospedaje",
+        ruta: "/hospedaje",
+        icono: BedDouble,
+        permiso: "hospedaje.ver",
       },
       {
         etiqueta: "Grooming",

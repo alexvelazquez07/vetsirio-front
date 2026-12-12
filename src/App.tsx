@@ -23,6 +23,7 @@ import { PersonalPage } from "@/features/personal/PersonalPage";
 import { ReportesPage } from "@/features/reportes/ReportesPage";
 import { AgendaPage } from "@/features/agenda/AgendaPage";
 import { GroomingPage } from "@/features/grooming/GroomingPage";
+import { HospedajePage } from "@/features/hospedaje/HospedajePage";
 import { CargaInicialStockPage } from "@/features/products/CargaInicialStockPage";
 import { ProductoPage } from "@/features/products/ProductoPage";
 import { ComprasPage } from "@/features/purchases/ComprasPage";
@@ -191,6 +192,12 @@ export default function App() {
                     element={<RutaConPermiso permiso="grooming.ver" />}
                   >
                     <Route path="grooming" element={<GroomingPage />} />
+                  </Route>
+
+                  <Route
+                    element={<RutaConPermiso permiso="hospedaje.ver" />}
+                  >
+                    <Route path="hospedaje" element={<HospedajePage />} />
                   </Route>
 
                   <Route
