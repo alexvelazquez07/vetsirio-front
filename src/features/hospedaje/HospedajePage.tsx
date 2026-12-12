@@ -36,11 +36,7 @@ import type {
 } from "@/types/dominio";
 import { HospedajeDetalle } from "./HospedajeDetalle";
 import { HospedajeForm } from "./HospedajeForm";
-import {
-  AvatarMascota,
-  VisorFotoMascota,
-  type FotoPaciente,
-} from "./HospedajePartes";
+import { AvatarMascota } from "@/components/data/FotoMascota";
 import {
   ESTADOS_HOSPEDAJE,
   HOSPEDAJE_POR_PAGINA,
@@ -95,7 +91,6 @@ export function HospedajePage() {
   const [formAbierto, setFormAbierto] = useState(false);
   const [editando, setEditando] = useState<Hospedaje | null>(null);
   const [detalleId, setDetalleId] = useState<number | null>(null);
-  const [fotoAmpliada, setFotoAmpliada] = useState<FotoPaciente | null>(null);
 
   const filtros: HospedajeFiltros = {
     busqueda,
@@ -127,18 +122,12 @@ export function HospedajePage() {
                 nombre={paciente.nombre}
                 fotoUrl={paciente.fotoUrl}
                 size="md"
-                onAmpliar={() =>
-                  setFotoAmpliada({
-                    nombre: paciente.nombre,
-                    fotoUrl: paciente.fotoUrl,
-                    detalle: [
-                      paciente.especie?.nombre,
-                      nombreResponsable(paciente),
-                    ]
-                      .filter(Boolean)
-                      .join(" · "),
-                  })
-                }
+                detalle={[
+                  paciente.especie?.nombre,
+                  nombreResponsable(paciente),
+                ]
+                  .filter(Boolean)
+                  .join(" · ")}
               />
               <Box minW={0}>
                 <Flex align="center" gap="1.5">
@@ -474,11 +463,6 @@ export function HospedajePage() {
         hospedajeId={detalleId}
         onClose={() => setDetalleId(null)}
         onEditar={abrirEditar}
-      />
-
-      <VisorFotoMascota
-        paciente={fotoAmpliada}
-        onCerrar={() => setFotoAmpliada(null)}
       />
     </Box>
   );

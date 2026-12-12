@@ -1,5 +1,4 @@
 import {
-  Avatar,
   Badge,
   Box,
   Button,
@@ -32,6 +31,7 @@ import { useEffect, useMemo, useState } from "react";
 import { useSearchParams } from "react-router-dom";
 
 import { DataTable } from "@/components/data/DataTable";
+import { AvatarMascota } from "@/components/data/FotoMascota";
 import { Paginacion, useBusquedaDiferida } from "@/components/data/Paginacion";
 import { PageHeader, Panel, PanelHeader } from "@/components/layout/PageHeader";
 import { Alert } from "@/components/ui/alert";
@@ -74,8 +74,8 @@ function diaYHora(fechaISO: string) {
   };
 }
 
-function nombreResponsable(vacunacion: Vacunacion) {
-  const cliente = vacunacion.paciente.cliente;
+function nombreCliente(paciente: Vacunacion["paciente"]) {
+  const cliente = paciente.cliente;
   if (!cliente) return "Responsable sin registrar";
   return (
     [cliente.nombres, cliente.apellidos].filter(Boolean).join(" ") ||
@@ -83,6 +83,10 @@ function nombreResponsable(vacunacion: Vacunacion) {
     cliente.documento ||
     "Responsable sin registrar"
   );
+}
+
+function nombreResponsable(vacunacion: Vacunacion) {
+  return nombreCliente(vacunacion.paciente);
 }
 
 function diasHasta(fechaISO: string): number {
@@ -127,14 +131,6 @@ const ESTILO_TARJETA_DOSIS: Record<ColorEstado, { bg: string; borde: string; tex
 };
 
 /* ─────────────────────────────── Componentes de apoyo ─────────────────────────────── */
-
-function AvatarPaciente({ nombre, size = "md" }: { nombre: string; size?: "sm" | "md" | "lg" | "xl" }) {
-  return (
-    <Avatar.Root size={size} colorPalette="brand" flexShrink={0}>
-      <Avatar.Fallback name={nombre} />
-    </Avatar.Root>
-  );
-}
 
 function Tarjeta({ children, ...props }: { children: React.ReactNode } & React.ComponentProps<typeof Box>) {
   return (
@@ -223,7 +219,17 @@ function columnasVacunaciones(onVer: (vacunacion: Vacunacion) => void): ColumnDe
       header: "Paciente",
       cell: ({ row }) => (
         <Flex align="center" gap="3" minW="44">
-          <AvatarPaciente nombre={row.original.paciente.nombre} size="sm" />
+          <AvatarMascota
+            nombre={row.original.paciente.nombre}
+            fotoUrl={row.original.paciente.fotoUrl}
+            size="sm"
+            detalle={[
+              row.original.paciente.especie?.nombre,
+              nombreResponsable(row.original),
+            ]
+              .filter(Boolean)
+              .join(" · ")}
+          />
           <Box minW="0">
             <Text fontWeight="semibold" color="ink.900" truncate>{row.original.paciente.nombre}</Text>
             <Text fontSize="xs" color="ink.500" truncate>
@@ -349,7 +355,8 @@ export function VacunacionesPage() {
   }
 
   const total = consulta.data?.total ?? 0;
-  const nombrePacienteFiltrado = consulta.data?.items[0]?.paciente.nombre;
+  const pacienteFiltrado = consulta.data?.items[0]?.paciente;
+  const nombrePacienteFiltrado = pacienteFiltrado?.nombre;
   const datosFicha = detalle.data;
   const estadoFicha = datosFicha ? estadoProximaDosis(datosFicha) : null;
   const certificadoEsImagen = datosFicha?.certificadoUrl ? ES_IMAGEN.test(datosFicha.certificadoUrl) : false;
@@ -382,7 +389,19 @@ export function VacunacionesPage() {
           borderColor="brand.emphasized"
           borderRadius="lg"
         >
-          {nombrePacienteFiltrado && <AvatarPaciente nombre={nombrePacienteFiltrado} size="sm" />}
+          {pacienteFiltrado && (
+            <AvatarMascota
+              nombre={pacienteFiltrado.nombre}
+              fotoUrl={pacienteFiltrado.fotoUrl}
+              size="sm"
+              detalle={[
+                pacienteFiltrado.especie?.nombre,
+                nombreCliente(pacienteFiltrado),
+              ]
+                .filter(Boolean)
+                .join(" · ")}
+            />
+          )}
           <Box flex="1" minW="12rem">
             <Text fontSize="sm" fontWeight="semibold" color="brand.fg">
               {nombrePacienteFiltrado
@@ -588,7 +607,17 @@ export function VacunacionesPage() {
                 {/* Paciente */}
                 <Tarjeta>
                   <Flex align="center" gap="4" wrap="wrap">
-                    <AvatarPaciente nombre={datosFicha.paciente.nombre} size="xl" />
+                    <AvatarMascota
+                      nombre={datosFicha.paciente.nombre}
+                      fotoUrl={datosFicha.paciente.fotoUrl}
+                      size="xl"
+                      detalle={[
+                        datosFicha.paciente.especie?.nombre,
+                        nombreResponsable(datosFicha),
+                      ]
+                        .filter(Boolean)
+                        .join(" · ")}
+                    />
                     <Box flex="1" minW="12rem">
                       <Flex align="center" gap="2" wrap="wrap">
                         <Text fontSize="xl" fontWeight="bold" color="ink.900" lineHeight="1.2">

@@ -11,7 +11,7 @@ export const TRATAMIENTOS_POR_PAGINA = 5;
 
 export type PacienteTratamiento = Pick<
   Paciente,
-  "id" | "nombre" | "especie" | "cliente"
+  "id" | "nombre" | "especie" | "cliente" | "fotoUrl"
 >;
 
 export interface TratamientoDosisFormData {

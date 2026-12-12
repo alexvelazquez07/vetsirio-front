@@ -12,7 +12,7 @@ export const GROOMING_POR_PAGINA = 5;
 
 export type PacienteGrooming = Pick<
   Paciente,
-  "id" | "nombre" | "especie" | "cliente"
+  "id" | "nombre" | "especie" | "cliente" | "fotoUrl"
 >;
 
 export interface PeluqueroGrooming {

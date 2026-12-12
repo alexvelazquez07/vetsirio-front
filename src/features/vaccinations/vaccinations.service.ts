@@ -7,7 +7,7 @@ export const VACUNACIONES_POR_PAGINA = 5;
 
 export type PacienteVacunacion = Pick<
   Paciente,
-  "id" | "nombre" | "especie" | "cliente"
+  "id" | "nombre" | "especie" | "cliente" | "fotoUrl"
 >;
 
 export interface VacunacionFormData {

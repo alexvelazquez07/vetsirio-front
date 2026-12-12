@@ -36,6 +36,7 @@ import {
 import { useEffect, useMemo, useRef, useState } from "react";
 
 import { DataTable } from "@/components/data/DataTable";
+import { AvatarMascota } from "@/components/data/FotoMascota";
 import { Paginacion, useBusquedaDiferida } from "@/components/data/Paginacion";
 import { PageHeader, Panel, PanelHeader } from "@/components/layout/PageHeader";
 import { Alert } from "@/components/ui/alert";
@@ -57,7 +58,6 @@ import type {
 } from "@/types/dominio";
 import { GroomingForm } from "./GroomingForm";
 import {
-  AvatarPaciente,
   CampoFoto,
   ComparadorFotos,
   EstadoBadge,
@@ -577,7 +577,17 @@ function columnasGrooming({
       header: "Paciente",
       cell: ({ row }) => (
         <Flex align="center" gap="3" minW="44">
-          <AvatarPaciente nombre={row.original.paciente.nombre} />
+          <AvatarMascota
+            nombre={row.original.paciente.nombre}
+            fotoUrl={row.original.paciente.fotoUrl}
+            size="md"
+            detalle={[
+              row.original.paciente.especie?.nombre,
+              nombreResponsable(row.original),
+            ]
+              .filter(Boolean)
+              .join(" · ")}
+          />
           <Box minW="0">
             <Text fontWeight="semibold" color="ink.900" truncate>
               {row.original.paciente.nombre}
@@ -1547,7 +1557,17 @@ export function GroomingPage() {
                 {/* Paciente y flujo de trabajo */}
                 <Tarjeta indice={0}>
                   <Flex align="center" gap="4" wrap="wrap">
-                    <AvatarPaciente nombre={datosFicha.paciente.nombre} />
+                    <AvatarMascota
+                      nombre={datosFicha.paciente.nombre}
+                      fotoUrl={datosFicha.paciente.fotoUrl}
+                      size="lg"
+                      detalle={[
+                        datosFicha.paciente.especie?.nombre,
+                        nombreResponsable(datosFicha),
+                      ]
+                        .filter(Boolean)
+                        .join(" · ")}
+                    />
                     <Box flex="1" minW="12rem">
                       <Flex align="center" gap="2" wrap="wrap">
                         <Text
