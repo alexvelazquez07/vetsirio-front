@@ -262,6 +262,7 @@ export function TratamientoForm({
       nombre: tratamiento.paciente.nombre,
       especie: tratamiento.paciente.especie,
       cliente: tratamiento.paciente.cliente,
+      fotoUrl: tratamiento.paciente.fotoUrl
     };
     setPacienteSeleccionado(paciente);
     setTextoPaciente(paciente.nombre);
