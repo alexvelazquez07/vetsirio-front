@@ -10,6 +10,7 @@ import {
   Input,
   NativeSelect,
   Skeleton,
+  Spinner,
   Stack,
   Table,
   Text,
@@ -26,6 +27,7 @@ import {
 import { useEffect, useState } from "react";
 
 import { MoneyInput } from "@/components/fields/MoneyInput";
+import { useBusquedaDiferida } from "@/components/data/Paginacion";
 import { Alert } from "@/components/ui/alert";
 import {
   DialogBody,
@@ -115,6 +117,14 @@ interface Errores {
 type EstadoNuevaVenta = "PENDIENTE" | "ACTIVA";
 type TipoCatalogo = "producto" | "servicio";
 
+/** Resultado de agregar un producto o servicio al carrito. */
+interface ResultadoItem {
+  ok: boolean;
+  mensaje: string;
+  /** Clave de la línea agregada o incrementada, para enfocar la cantidad. */
+  key?: string;
+}
+
 const ESTADOS_VENTA_FORM: Record<
   EstadoFacturaVenta,
   { etiqueta: string; paleta: "orange" | "success" | "red" }
@@ -127,6 +137,7 @@ const ESTADOS_VENTA_FORM: Record<
 const ID = {
   cliente: "venta-cliente",
   clienteNombre: "venta-cliente-nombre",
+  buscadorItems: "venta-buscador-rapido",
   timbrado: "venta-timbrado",
   establecimiento: "venta-establecimiento",
   puntoExpedicion: "venta-punto-expedicion",
@@ -147,7 +158,6 @@ const ORDEN_CAMPOS: (keyof Errores & keyof typeof ID)[] = [
   "tipoCambio",
 ];
 
-const FILAS_MINIMAS = 5;
 const ALTO_FILA = "2.75rem";
 const ALTO_MAXIMO_TABLA = "16.5rem";
 
@@ -317,14 +327,6 @@ function lineaDesdeItem(item: VentaItem): LineaFormularioVenta {
   };
 }
 
-function completarFilas(lineas: LineaFormularioVenta[]): LineaFormularioVenta[] {
-  const ocupadas = lineas.filter(lineaOcupada).length;
-  const vacias = lineas.length - ocupadas;
-  const faltantes = Math.max(0, FILAS_MINIMAS - lineas.length, 1 - vacias);
-  if (faltantes === 0) return lineas;
-  return [...lineas, ...Array.from({ length: faltantes }, () => nuevaLinea())];
-}
-
 function aNumero(valor: string): number {
   const numero = Number(valor.replace(",", "."));
   return Number.isFinite(numero) ? numero : 0;
@@ -337,9 +339,9 @@ function formatearMonto(
   return moneda === "USD" ? formatMonedaUSD(valor) : formatMoneda(valor);
 }
 
-/** Primer control que se completa después de elegir el ítem: la cantidad. */
-function idPrimerCampo(linea: LineaFormularioVenta): string {
-  return lineaOcupada(linea) ? `cantidad-${linea.key}` : `sku-${linea.key}`;
+/** Primer control editable de una línea: la cantidad. */
+function idCampoCantidad(linea: LineaFormularioVenta): string {
+  return `cantidad-${linea.key}`;
 }
 
 function soloFecha(valor?: string | null): string {
@@ -835,44 +837,457 @@ function NumeroDeFila({ indice, tenue = false }: { indice: number; tenue?: boole
   );
 }
 
+/**
+ * Barra única de captura de ítems.
+ *
+ * Es el punto de entrada del lector de código de barras: se mantiene enfocada
+ * después de cada alta, resuelve el código exacto antes de cualquier búsqueda
+ * por nombre y deja la tabla como un carrito (sin filas vacías editables).
+ */
+function BuscadorRapidoItem({
+  fechaEmision,
+  onAgregarProducto,
+  onAgregarServicio,
+  onCrearProducto,
+  onAbrirCatalogo,
+}: {
+  fechaEmision: string;
+  onAgregarProducto: (producto: Producto) => ResultadoItem;
+  onAgregarServicio: (servicio: Servicio) => ResultadoItem;
+  onCrearProducto: (codigo: string) => void;
+  onAbrirCatalogo: () => void;
+}) {
+  const { texto, setTexto, busqueda } = useBusquedaDiferida("", 180);
+  const [indiceActivo, setIndiceActivo] = useState(0);
+  const [resolviendo, setResolviendo] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const [feedback, setFeedback] = useState<string | null>(null);
+  const [sinMatch, setSinMatch] = useState<string | null>(null);
+
+  const consultaProductos = useBuscarProductosVenta(
+    busqueda,
+    busqueda.length >= 2,
+    [],
+    5,
+  );
+  const consultaServicios = useBuscarServiciosVenta(
+    busqueda,
+    busqueda.length >= 2,
+    [],
+    5,
+  );
+
+  const resultados: Array<
+    | { tipo: "producto"; producto: Producto }
+    | { tipo: "servicio"; servicio: Servicio }
+  > = [
+    ...(consultaProductos.data?.items ?? []).map((producto) => ({
+      tipo: "producto" as const,
+      producto,
+    })),
+    ...(consultaServicios.data?.items ?? []).map((servicio) => ({
+      tipo: "servicio" as const,
+      servicio,
+    })),
+  ];
+
+  const mostrarSugerencias =
+    texto.trim().length >= 2 && busqueda.length >= 2 && !resolviendo;
+  const indiceSeguro = Math.min(indiceActivo, Math.max(resultados.length - 1, 0));
+  const cargando = consultaProductos.isFetching || consultaServicios.isFetching;
+
+  function aplicar(resultado: ResultadoItem) {
+    if (!resultado.ok) {
+      setError(resultado.mensaje);
+      return;
+    }
+
+    setError(null);
+    setSinMatch(null);
+    setFeedback(resultado.mensaje);
+    setTexto("");
+    setIndiceActivo(0);
+    // El foco vuelve a la barra para que el siguiente escaneo no exija un clic.
+    document.getElementById(ID.buscadorItems)?.focus();
+  }
+
+  function agregarProducto(producto: Producto) {
+    aplicar(onAgregarProducto(producto));
+  }
+
+  function agregarServicio(servicio: Servicio) {
+    aplicar(onAgregarServicio(servicio));
+  }
+
+  function agregarResultado(resultado: {
+    tipo: "producto";
+    producto: Producto;
+  } | {
+    tipo: "servicio";
+    servicio: Servicio;
+  }) {
+    if (resultado.tipo === "producto") agregarProducto(resultado.producto);
+    else agregarServicio(resultado.servicio);
+  }
+
+  async function confirmar() {
+    const codigo = texto.trim();
+    if (!codigo || resolviendo) return;
+
+    setResolviendo(true);
+    setError(null);
+    setSinMatch(null);
+
+    try {
+      // El lector escribe el código completo y envía Enter. Se resuelve primero
+      // por código exacto (SKU, código de barras o SIFEN) para no agregar el
+      // producto equivocado por una coincidencia parcial de nombre. Producto y
+      // servicio se piden en paralelo para no sumar dos esperas.
+      const [producto, servicio] = await Promise.all([
+        buscarProductoPorCodigoVenta(codigo),
+        buscarServicioPorCodigoVenta(codigo),
+      ]);
+
+      if (producto) {
+        agregarProducto(producto);
+        return;
+      }
+      if (servicio) {
+        agregarServicio(servicio);
+        return;
+      }
+
+      // Sin código exacto: si la búsqueda por nombre ya terminó, Enter toma la
+      // coincidencia resaltada con las flechas (o la primera).
+      if (busqueda === codigo && resultados.length > 0) {
+        agregarResultado(resultados[indiceSeguro]);
+        return;
+      }
+
+      setError(
+        `No encontramos «${codigo}». Revisá el código o abrí el catálogo con F2.`,
+      );
+      setSinMatch(codigo);
+    } catch (fallo) {
+      setError(mensajeDeError(fallo));
+    } finally {
+      setResolviendo(false);
+    }
+  }
+
+  function teclas(evento: React.KeyboardEvent<HTMLInputElement>) {
+    if (evento.key === "Enter") {
+      evento.preventDefault();
+      void confirmar();
+      return;
+    }
+
+    if (evento.key === "Escape") {
+      evento.preventDefault();
+      setTexto("");
+      setError(null);
+      setSinMatch(null);
+      setFeedback(null);
+      return;
+    }
+
+    if (!mostrarSugerencias || resultados.length === 0) return;
+
+    if (evento.key === "ArrowDown") {
+      evento.preventDefault();
+      setIndiceActivo((indice) => Math.min(indice + 1, resultados.length - 1));
+    } else if (evento.key === "ArrowUp") {
+      evento.preventDefault();
+      setIndiceActivo((indice) => Math.max(indice - 1, 0));
+    }
+  }
+
+  return (
+    <Box mb="3">
+      <Box position="relative">
+        <InputGroup
+          startElement={<Search size={15} />}
+          endElement={
+            resolviendo ? (
+              <Spinner size="xs" color="brand.500" />
+            ) : texto ? (
+              <IconButton
+                type="button"
+                size="2xs"
+                variant="ghost"
+                aria-label="Limpiar búsqueda"
+                onClick={() => {
+                  setTexto("");
+                  setError(null);
+                  setFeedback(null);
+                  document.getElementById(ID.buscadorItems)?.focus();
+                }}
+              >
+                <X size={12} />
+              </IconButton>
+            ) : undefined
+          }
+        >
+          <Input
+            id={ID.buscadorItems}
+            size="sm"
+            value={texto}
+            onChange={(evento) => {
+              setTexto(evento.target.value);
+              setIndiceActivo(0);
+              setError(null);
+              setSinMatch(null);
+              setFeedback(null);
+            }}
+            onKeyDown={teclas}
+            placeholder="Escaneá un código o buscá por nombre, SKU o código de barras…"
+            autoComplete="off"
+            role="combobox"
+            aria-expanded={mostrarSugerencias}
+            aria-controls="venta-sugerencias-items"
+            aria-autocomplete="list"
+            aria-activedescendant={
+              mostrarSugerencias && resultados.length
+                ? `venta-sugerencia-${indiceSeguro}`
+                : undefined
+            }
+          />
+        </InputGroup>
+
+        {mostrarSugerencias && (
+          <Box
+            id="venta-sugerencias-items"
+            role="listbox"
+            position="absolute"
+            top="100%"
+            left="0"
+            right="0"
+            mt="1"
+            bg="surface"
+            borderWidth="1px"
+            borderColor="ink.200"
+            borderRadius="md"
+            boxShadow="lg"
+            zIndex="20"
+            maxH="15rem"
+            overflowY="auto"
+          >
+            {cargando && resultados.length === 0 ? (
+              <Stack gap="1.5" p="2">
+                <Skeleton h="8" borderRadius="md" />
+                <Skeleton h="8" borderRadius="md" />
+              </Stack>
+            ) : resultados.length === 0 ? (
+              <Text fontSize="xs" color="ink.500" px="3" py="2.5">
+                Sin coincidencias. Enter busca el código exacto y F2 abre el
+                catálogo completo.
+              </Text>
+            ) : (
+              resultados.map((resultado, indice) => {
+                const activo = indice === indiceSeguro;
+
+                if (resultado.tipo === "producto") {
+                  const producto = resultado.producto;
+                  const sinStock = productoSinStock(producto);
+                  const sinPrecio = productoSinPrecio(producto, fechaEmision);
+
+                  return (
+                    <Box
+                      key={`p-${producto.id}`}
+                      id={`venta-sugerencia-${indice}`}
+                      role="option"
+                      aria-selected={activo}
+                      px="3"
+                      py="2"
+                      cursor="pointer"
+                      bg={activo ? "brand.subtle" : "transparent"}
+                      opacity={sinStock || sinPrecio ? 0.65 : 1}
+                      onMouseDown={(evento: React.MouseEvent) =>
+                        evento.preventDefault()
+                      }
+                      onMouseEnter={() => setIndiceActivo(indice)}
+                      onClick={() => agregarProducto(producto)}
+                    >
+                      <Flex justify="space-between" align="center" gap="3">
+                        <Box minW="0" flex="1">
+                          <Text
+                            fontSize="sm"
+                            fontWeight="medium"
+                            color="ink.900"
+                            truncate
+                          >
+                            {producto.nombre}
+                          </Text>
+                          <Text
+                            fontSize="2xs"
+                            color="ink.500"
+                            fontFamily="mono"
+                            truncate
+                          >
+                            {producto.codigo}
+                            {producto.codigoBarras
+                              ? ` · ${producto.codigoBarras}`
+                              : ""}
+                          </Text>
+                        </Box>
+                        <Flex gap="1" flexShrink={0} align="center">
+                          <Badge
+                            colorPalette={sinStock ? "red" : "gray"}
+                            variant="subtle"
+                            size="xs"
+                          >
+                            {sinStock
+                              ? "Sin stock"
+                              : `Stock ${formatCantidad(producto.stockActual)}`}
+                          </Badge>
+                          {sinPrecio ? (
+                            <Badge
+                              colorPalette="orange"
+                              variant="subtle"
+                              size="xs"
+                            >
+                              Sin precio
+                            </Badge>
+                          ) : (
+                            <Text
+                              fontSize="xs"
+                              fontWeight="medium"
+                              color="ink.700"
+                            >
+                              {formatearMonto(
+                                "PYG",
+                                precioVentaVigente(producto, fechaEmision),
+                              )}
+                            </Text>
+                          )}
+                        </Flex>
+                      </Flex>
+                    </Box>
+                  );
+                }
+
+                const servicio = resultado.servicio;
+
+                return (
+                  <Box
+                    key={`s-${servicio.id}`}
+                    id={`venta-sugerencia-${indice}`}
+                    role="option"
+                    aria-selected={activo}
+                    px="3"
+                    py="2"
+                    cursor="pointer"
+                    bg={activo ? "brand.subtle" : "transparent"}
+                    onMouseDown={(evento: React.MouseEvent) =>
+                      evento.preventDefault()
+                    }
+                    onMouseEnter={() => setIndiceActivo(indice)}
+                    onClick={() => agregarServicio(servicio)}
+                  >
+                    <Flex justify="space-between" align="center" gap="3">
+                      <Box minW="0" flex="1">
+                        <Flex align="center" gap="2" minW="0">
+                          <Text
+                            fontSize="sm"
+                            fontWeight="medium"
+                            color="ink.900"
+                            truncate
+                          >
+                            {servicio.nombre}
+                          </Text>
+                          <Badge
+                            colorPalette="teal"
+                            variant="subtle"
+                            size="xs"
+                          >
+                            Servicio
+                          </Badge>
+                        </Flex>
+                        <Text fontSize="2xs" color="ink.500" truncate>
+                          {servicio.codigo ||
+                            servicio.categoria?.nombre ||
+                            "Servicio"}
+                        </Text>
+                      </Box>
+                      <Text
+                        fontSize="xs"
+                        fontWeight="medium"
+                        color="ink.700"
+                        flexShrink={0}
+                      >
+                        {formatearMonto("PYG", servicio.precio)}
+                      </Text>
+                    </Flex>
+                  </Box>
+                );
+              })
+            )}
+          </Box>
+        )}
+      </Box>
+
+      <Flex justify="space-between" gap="2" mt="1" align="center" wrap="wrap">
+        <Text
+          fontSize="2xs"
+          color={error ? "danger.fg" : "ink.500"}
+          role={error ? "alert" : undefined}
+        >
+          {error ?? feedback ?? "Enter agrega · F2 catálogo · F4 ir a la barra"}
+        </Text>
+
+        <Flex gap="1" align="center">
+          {sinMatch && (
+            <Button
+              type="button"
+              size="2xs"
+              variant="subtle"
+              colorPalette="brand"
+              onClick={() => onCrearProducto(sinMatch)}
+            >
+              <Plus size={12} /> Crear «{sinMatch}»
+            </Button>
+          )}
+          <Button
+            type="button"
+            size="2xs"
+            variant="ghost"
+            color="ink.600"
+            onClick={onAbrirCatalogo}
+          >
+            Abrir catálogo (F2)
+          </Button>
+        </Flex>
+      </Flex>
+    </Box>
+  );
+}
+
 function FilaVenta({
   indice,
   linea,
   moneda,
   error,
-  resolviendoSku,
-  conAyuda,
   mostrarStock,
   onCambiar,
-  onResolverSku,
   onQuitar,
 }: {
   indice: number;
   linea: LineaFormularioVenta;
   moneda: MonedaVenta;
   error?: string;
-  resolviendoSku: boolean;
-  conAyuda: boolean;
   /** En una factura ya emitida el stock actual no aplica: es un documento histórico. */
   mostrarStock: boolean;
   onCambiar: (cambios: Partial<LineaFormularioVenta>) => void;
-  onResolverSku: (codigo: string) => void;
   onQuitar: () => void;
 }) {
   const producto = linea.producto;
   const servicio = linea.servicio;
-  const ocupada = lineaOcupada(linea);
   const calculo = calcularLineaVenta({
-    cantidad: ocupada ? aNumero(linea.cantidad) : 0,
-    costoUnitario: ocupada ? aNumero(linea.precioUnitario) : 0,
+    cantidad: aNumero(linea.cantidad),
+    costoUnitario: aNumero(linea.precioUnitario),
     porcentajeIva: linea.porcentajeIva,
   });
   const celda = { py: "1", px: "2", verticalAlign: "middle" as const };
-  const vacio = (
-    <Text fontSize="2xs" color="ink.300" textAlign="center">
-      —
-    </Text>
-  );
 
   const cantidadLlena = aNumero(linea.cantidad) > 0;
   const precioLleno = linea.precioUnitario.trim() !== "";
@@ -889,74 +1304,36 @@ function FilaVenta({
       h={ALTO_FILA}
       bg={error ? "danger.subtle" : "surface"}
       data-linea-key={linea.key}
-      opacity={ocupada ? 1 : 0.85}
     >
       <Table.Cell {...celda} w="2rem" ps="2">
-        <NumeroDeFila indice={indice} tenue={!ocupada} />
+        <NumeroDeFila indice={indice} />
       </Table.Cell>
 
       <Table.Cell {...celda} w="7rem">
-        {ocupada ? (
-          <Text
-            fontSize="xs"
-            fontFamily="mono"
-            fontWeight="medium"
-            color="ink.700"
-            truncate
-            title={linea.codigoSku || undefined}
-          >
-            {linea.codigoSku || (servicio ? "SERV" : "—")}
-          </Text>
-        ) : (
-          <Input
-            id={`sku-${linea.key}`}
-            size="xs"
-            value={linea.codigoSku}
-            onChange={(evento) => onCambiar({ codigoSku: evento.target.value.toUpperCase() })}
-            onKeyDown={(evento) => {
-              if (evento.key !== "Enter") return;
-              evento.preventDefault();
-              if (!resolviendoSku) onResolverSku(linea.codigoSku);
-            }}
-            placeholder="Cód."
-            fontFamily="mono"
-            autoComplete="off"
-            aria-label={`Código de la fila ${indice}`}
-            aria-busy={resolviendoSku}
-            borderColor={error ? "danger.emphasized" : undefined}
-          />
-        )}
-        {resolviendoSku && (
-          <Text fontSize="2xs" color="ink.500" mt="0.5">
-            Buscando…
-          </Text>
-        )}
+        <Text
+          fontSize="xs"
+          fontFamily="mono"
+          fontWeight="medium"
+          color="ink.700"
+          truncate
+          title={linea.codigoSku || undefined}
+        >
+          {linea.codigoSku || (servicio ? "SERV" : "—")}
+        </Text>
       </Table.Cell>
 
       <Table.Cell {...celda} minW="12rem">
-        {ocupada ? (
-          <Box minW="0">
-            <Text fontSize="xs" fontWeight="semibold" color="ink.900" truncate title={etiqueta}>
-              {etiqueta}
-            </Text>
-          </Box>
-        ) : error ? (
-          <Text fontSize="2xs" color="danger.fg" fontWeight="medium">
-            {error}
+        <Box minW="0">
+          <Text fontSize="xs" fontWeight="semibold" color="ink.900" truncate title={etiqueta}>
+            {etiqueta}
           </Text>
-        ) : conAyuda ? (
-          <Text fontSize="2xs" color="ink.400">
-            Código + Enter, o F2 para el catálogo de productos y servicios.
-          </Text>
-        ) : (
-          vacio
-        )}
-        {ocupada && error && (
+        </Box>
+        {error && (
           <Text fontSize="2xs" color="danger.fg" fontWeight="medium" role="alert">
             {error}
           </Text>
         )}
-        {ocupada && !error && superaStock && (
+        {!error && superaStock && (
           <Text fontSize="2xs" color="warning.fg" fontWeight="medium">
             Supera el stock disponible ({formatCantidad(stock)}).
           </Text>
@@ -964,89 +1341,69 @@ function FilaVenta({
       </Table.Cell>
 
       <Table.Cell {...celda} w="5.5rem">
-        {ocupada ? (
-          <Input
-            id={`cantidad-${linea.key}`}
-            size="xs"
-            type="number"
-            min="0.0001"
-            step="0.0001"
-            value={linea.cantidad}
-            onChange={(evento) => onCambiar({ cantidad: evento.target.value })}
-            aria-label={`Cantidad de ${etiqueta}`}
-          />
-        ) : (
-          vacio
-        )}
+        <Input
+          id={`cantidad-${linea.key}`}
+          size="xs"
+          type="number"
+          min="0.0001"
+          step="0.0001"
+          value={linea.cantidad}
+          onChange={(evento) => onCambiar({ cantidad: evento.target.value })}
+          aria-label={`Cantidad de ${etiqueta}`}
+        />
       </Table.Cell>
 
       <Table.Cell {...celda} w="10rem">
-        {ocupada ? (
-          <MoneyInput
-            id={`precio-${linea.key}`}
-            value={linea.precioUnitario.trim() === "" ? null : aNumero(linea.precioUnitario)}
-            onChange={(valor) => onCambiar({ precioUnitario: valor === null ? "" : String(valor) })}
-            placeholder="0"
-            disabled={!cantidadLlena}
-            readOnly={producto !== null}
-            simbolo={moneda === "USD" ? "US$" : undefined}
-            decimales={moneda === "USD" ? 2 : 0}
-          />
-        ) : (
-          vacio
-        )}
+        <MoneyInput
+          id={`precio-${linea.key}`}
+          value={linea.precioUnitario.trim() === "" ? null : aNumero(linea.precioUnitario)}
+          onChange={(valor) => onCambiar({ precioUnitario: valor === null ? "" : String(valor) })}
+          placeholder="0"
+          disabled={!cantidadLlena}
+          readOnly={producto !== null}
+          simbolo={moneda === "USD" ? "US$" : undefined}
+          decimales={moneda === "USD" ? 2 : 0}
+        />
       </Table.Cell>
 
       <Table.Cell {...celda} w="5.5rem">
-        {ocupada ? (
-          <NativeSelect.Root size="xs" disabled={!precioLleno}>
-            <NativeSelect.Field
-              value={linea.porcentajeIva}
-              onChange={(evento) =>
-                onCambiar({ porcentajeIva: Number(evento.target.value) as PorcentajeIvaVenta })
-              }
-              aria-label={`IVA de ${etiqueta}`}
-            >
-              <option value="10">10 %</option>
-              <option value="5">5 %</option>
-              <option value="0">Exento</option>
-            </NativeSelect.Field>
-            <NativeSelect.Indicator />
-          </NativeSelect.Root>
-        ) : (
-          vacio
-        )}
+        <NativeSelect.Root size="xs" disabled={!precioLleno}>
+          <NativeSelect.Field
+            value={linea.porcentajeIva}
+            onChange={(evento) =>
+              onCambiar({ porcentajeIva: Number(evento.target.value) as PorcentajeIvaVenta })
+            }
+            aria-label={`IVA de ${etiqueta}`}
+          >
+            <option value="10">10 %</option>
+            <option value="5">5 %</option>
+            <option value="0">Exento</option>
+          </NativeSelect.Field>
+          <NativeSelect.Indicator />
+        </NativeSelect.Root>
       </Table.Cell>
 
       <Table.Cell {...celda} textAlign="end" minW="6rem">
-        {ocupada ? (
-          <>
-            <Text fontSize="xs" fontWeight="semibold" fontVariantNumeric="tabular-nums" color="ink.900">
-              {formatearMonto(moneda, calculo.total)}
-            </Text>
-            <Text fontSize="2xs" color="ink.500" fontVariantNumeric="tabular-nums">
-              IVA {formatearMonto(moneda, calculo.montoIva)}
-            </Text>
-          </>
-        ) : (
-          vacio
-        )}
+        <Text fontSize="xs" fontWeight="semibold" fontVariantNumeric="tabular-nums" color="ink.900">
+          {formatearMonto(moneda, calculo.total)}
+        </Text>
+        <Text fontSize="2xs" color="ink.500" fontVariantNumeric="tabular-nums">
+          IVA {formatearMonto(moneda, calculo.montoIva)}
+        </Text>
       </Table.Cell>
 
       <Table.Cell {...celda} textAlign="center" w="8">
-        {ocupada ? (
-          <IconButton
-            type="button"
-            aria-label={`Quitar ${etiqueta}`}
-            title="Quitar"
-            size="2xs"
-            variant="ghost"
-            colorPalette="red"
-            onClick={onQuitar}
-          >
-            <Trash2 size={13} />
-          </IconButton>
-        ) : null}
+        <IconButton
+          type="button"
+          aria-label={`Quitar ${etiqueta}`}
+          title="Quitar"
+          size="2xs"
+          variant="ghost"
+          colorPalette="red"
+          onClick={onQuitar}
+        >
+          <Trash2 size={13} />
+        </IconButton>
       </Table.Cell>
     </Table.Row>
   );
@@ -1167,11 +1524,9 @@ export function VentaForm({
   const [pagos, setPagos] = useState<PagoLinea[]>([]);
   const [errorCobro, setErrorCobro] = useState<string | null>(null);
 
-  const [lineas, setLineas] = useState<LineaFormularioVenta[]>(() => {
-    const iniciales = (ventaInicial?.items ?? []).map(lineaDesdeItem);
-    // En solo lectura no tiene sentido agregar filas vacías para cargar ítems.
-    return soloLectura ? iniciales : completarFilas(iniciales);
-  });
+  const [lineas, setLineas] = useState<LineaFormularioVenta[]>(() =>
+    (ventaInicial?.items ?? []).map(lineaDesdeItem),
+  );
 
   // El precio de un producto siempre es el vigente a la fecha de emisión: al
   // cambiar la fecha se recalcula. Los servicios conservan su precio editable.
@@ -1192,10 +1547,7 @@ export function VentaForm({
 
   const [errores, setErrores] = useState<Errores>({});
   const [erroresLineas, setErroresLineas] = useState<Record<string, string>>({});
-  const [skuEnCurso, setSkuEnCurso] = useState<string | null>(null);
   const [buscadorAbierto, setBuscadorAbierto] = useState(false);
-  const [busquedaBuscador, setBusquedaBuscador] = useState("");
-  const [lineaBuscador, setLineaBuscador] = useState<string | null>(null);
 
   const [altaCliente, setAltaCliente] = useState(false);
   const [nuevoCliente, setNuevoCliente] = useState({
@@ -1217,6 +1569,7 @@ export function VentaForm({
   const [altaProducto, setAltaProducto] = useState(false);
   const [nuevoProducto, setNuevoProducto] = useState({
     codigo: "",
+    codigoBarras: "",
     nombre: "",
     presentacion: "",
     unidadMedida: "unidad",
@@ -1243,7 +1596,6 @@ export function VentaForm({
     porcentajeIva: linea.porcentajeIva,
   }));
   const totales = calcularTotalesVenta(lineasCalculo);
-  const primeraVacia = lineas.find((linea) => !lineaOcupada(linea))?.key ?? null;
   const mostrarListaClientes =
     listaClientesAbierta && !cliente && busquedaCliente.trim().length > 1;
 
@@ -1284,7 +1636,7 @@ export function VentaForm({
   }
 
   function quitarLinea(key: string) {
-    setLineas((previas) => completarFilas(previas.filter((linea) => linea.key !== key)));
+    setLineas((previas) => previas.filter((linea) => linea.key !== key));
     setErroresLineas((previos) => {
       const siguiente = { ...previos };
       delete siguiente[key];
@@ -1293,138 +1645,136 @@ export function VentaForm({
     setErrores((previos) => ({ ...previos, lineas: undefined }));
   }
 
-  function colocarLinea(base: LineaFormularioVenta, keyDestino?: string | null) {
-    const destino =
-      (keyDestino
-        ? lineas.find((linea) => linea.key === keyDestino && !lineaOcupada(linea))
-        : undefined) ?? lineas.find((linea) => !lineaOcupada(linea));
-    const aplicada = destino
-      ? { ...base, key: destino.key, cantidad: destino.cantidad || "1" }
-      : base;
-
-    setLineas((previas) =>
-      completarFilas(
-        destino
-          ? previas.map((linea) => (linea.key === aplicada.key ? aplicada : linea))
-          : [...previas, aplicada],
-      ),
-    );
+  /** Agrega una línea nueva al final del carrito. */
+  function colocarLinea(base: LineaFormularioVenta): string {
+    setLineas((previas) => [...previas, base]);
     setErroresLineas((previos) => {
       const siguiente = { ...previos };
-      delete siguiente[aplicada.key];
+      delete siguiente[base.key];
       return siguiente;
     });
     setErrores((previos) => ({ ...previos, lineas: undefined }));
-    setLineaBuscador(null);
-    window.setTimeout(() => document.getElementById(idPrimerCampo(aplicada))?.focus(), 60);
+    return base.key;
+  }
+
+  /**
+   * Suma cantidad a una línea existente.
+   *
+   * El carrito no repite productos: si se vuelve a escanear el mismo código,
+   * se incrementa la cantidad de la línea que ya está cargada.
+   */
+  function incrementarLinea(key: string, cantidad = 1): number {
+    const actual = lineas.find((linea) => linea.key === key);
+    const siguiente = Math.max(aNumero(actual?.cantidad ?? "0") + cantidad, 0);
+    cambiarLinea(key, { cantidad: String(siguiente) });
+    return siguiente;
   }
 
   function agregarProducto(
     producto: Producto,
-    keyDestino?: string | null,
     opciones: { permitirSinStock?: boolean } = {},
-  ) {
+  ): ResultadoItem {
     // Un producto sin stock no se puede vender: se avisa y no se agrega.
     // La excepción es el alta rápida, que crea el producto con stock 0.
     if (!opciones.permitirSinStock && productoSinStock(producto)) {
-      setErroresLineas((previos) => ({
-        ...previos,
-        [keyDestino ?? primeraVacia ?? ""]: `«${producto.nombre}» no tiene stock disponible.`,
-      }));
-      toaster.error({
-        title: "Sin stock disponible",
-        description: `«${producto.nombre}» no tiene unidades para vender.`,
-      });
-      return;
+      const mensaje = `«${producto.nombre}» no tiene stock disponible.`;
+      toaster.error({ title: "Sin stock disponible", description: mensaje });
+      return { ok: false, mensaje };
     }
     if (productoSinPrecio(producto, fechaEmision)) {
-      setErroresLineas((previos) => ({
-        ...previos,
-        [keyDestino ?? primeraVacia ?? ""]: `«${producto.nombre}» no tiene precio de venta vigente al ${formatFechaCalendario(fechaEmision)}.`,
-      }));
+      const mensaje = `«${producto.nombre}» no tiene precio de venta vigente al ${formatFechaCalendario(fechaEmision)}.`;
       toaster.error({
         title: "Sin precio de venta vigente",
         description: `«${producto.nombre}» no tiene precio vigente al ${formatFechaCalendario(fechaEmision)}. Cargalo en Productos → Precios.`,
       });
-      return;
+      return { ok: false, mensaje };
     }
-    // Como la tabla ya no pide lote, un mismo producto no puede repetirse.
-    const yaExiste = lineas.some((linea) => linea.producto?.id === producto.id);
-    if (yaExiste) {
-      setErroresLineas((previos) => ({
-        ...previos,
-        [keyDestino ?? primeraVacia ?? ""]: `El producto «${producto.nombre}» ya está en la tabla.`,
-      }));
-      return;
+
+    const existente = lineas.find((linea) => linea.producto?.id === producto.id);
+    if (existente) {
+      const cantidad = incrementarLinea(existente.key);
+      return {
+        ok: true,
+        mensaje: `«${producto.nombre}» ahora son ${formatCantidad(cantidad)}.`,
+        key: existente.key,
+      };
     }
-    colocarLinea(lineaDesdeProducto(producto, fechaEmision), keyDestino);
+
+    const nueva = lineaDesdeProducto(producto, fechaEmision);
+    colocarLinea(nueva);
+    return {
+      ok: true,
+      mensaje: `Agregado: «${producto.nombre}».`,
+      key: nueva.key,
+    };
   }
 
-  function agregarServicio(servicio: Servicio, keyDestino?: string | null) {
-    const yaExiste = lineas.some((linea) => linea.servicio?.id === servicio.id);
-    if (yaExiste) {
-      setErroresLineas((previos) => ({
-        ...previos,
-        [keyDestino ?? primeraVacia ?? ""]: `El servicio «${servicio.nombre}» ya está en la tabla.`,
-      }));
-      return;
+  function agregarServicio(servicio: Servicio): ResultadoItem {
+    const existente = lineas.find((linea) => linea.servicio?.id === servicio.id);
+    if (existente) {
+      const cantidad = incrementarLinea(existente.key);
+      return {
+        ok: true,
+        mensaje: `«${servicio.nombre}» ahora son ${formatCantidad(cantidad)}.`,
+        key: existente.key,
+      };
     }
-    colocarLinea(lineaDesdeServicio(servicio), keyDestino);
+
+    const nueva = lineaDesdeServicio(servicio);
+    colocarLinea(nueva);
+    return {
+      ok: true,
+      mensaje: `Agregado: «${servicio.nombre}».`,
+      key: nueva.key,
+    };
   }
 
   function cerrarBuscador() {
     setBuscadorAbierto(false);
-    setLineaBuscador(null);
-    setBusquedaBuscador("");
+    // Al cerrar el catálogo el foco vuelve a la barra, que es donde se sigue
+    // escaneando.
+    window.setTimeout(() => document.getElementById(ID.buscadorItems)?.focus(), 60);
   }
 
-  async function resolverSku(key: string, codigo: string) {
-    const codigoLimpio = codigo.trim().toUpperCase();
-    if (!codigoLimpio) {
-      setErroresLineas((previos) => ({ ...previos, [key]: "Ingresá un código." }));
-      return;
-    }
+  /**
+   * Abre el alta rápida con el código escaneado ya cargado.
+   *
+   * Un EAN/UPC es numérico y largo, así que va a `codigoBarras`; un código corto
+   * o alfanumérico es más probable que sea el SKU interno.
+   */
+  function abrirAltaConCodigo(codigo: string) {
+    const limpio = codigo.trim();
+    if (!limpio) return;
 
-    const linea = lineas.find((actual) => actual.key === key);
-    if (!linea || lineaOcupada(linea) || skuEnCurso) return;
+    const esCodigoDeBarras = /^\d{8,}$/.test(limpio);
+    setNuevoProducto((previo) => ({
+      ...previo,
+      codigo: esCodigoDeBarras ? previo.codigo : limpio.toUpperCase(),
+      codigoBarras: esCodigoDeBarras ? limpio : previo.codigoBarras,
+    }));
+    setErrorAltaProducto(null);
+    setAltaProducto(true);
+  }
 
-    setSkuEnCurso(key);
-    setErroresLineas((previos) => {
-      const siguiente = { ...previos };
-      delete siguiente[key];
-      return siguiente;
-    });
-
-    try {
-      const producto = await buscarProductoPorCodigoVenta(codigoLimpio);
-      if (producto) {
-        agregarProducto(producto, key);
-        return;
-      }
-
-      const servicio = await buscarServicioPorCodigoVenta(codigoLimpio);
-      if (servicio) {
-        agregarServicio(servicio, key);
-        return;
-      }
-
-      setErroresLineas((previos) => ({
-        ...previos,
-        [key]: `No existe «${codigoLimpio}». F2 busca productos o servicios.`,
-      }));
-    } catch (error) {
-      setErroresLineas((previos) => ({
-        ...previos,
-        [key]: mensajeDeError(error),
-      }));
-    } finally {
-      setSkuEnCurso(null);
-    }
+  /** Cierra el alta rápida y devuelve el foco a la barra de escaneo. */
+  function cerrarAltaProducto() {
+    setAltaProducto(false);
+    window.setTimeout(() => document.getElementById(ID.buscadorItems)?.focus(), 60);
   }
 
   useEffect(() => {
-    function alPresionarF2(evento: KeyboardEvent) {
-      if (soloLectura || evento.key !== "F2" || evento.repeat) return;
+    function alPresionarAtajo(evento: KeyboardEvent) {
+      if (soloLectura || evento.repeat) return;
+
+      // F4 lleva el foco a la barra de escaneo: es el atajo que permite
+      // encadenar lecturas sin tocar el mouse.
+      if (evento.key === "F4") {
+        evento.preventDefault();
+        document.getElementById(ID.buscadorItems)?.focus();
+        return;
+      }
+
+      if (evento.key !== "F2") return;
 
       const objetivo = evento.target instanceof HTMLElement ? evento.target : null;
 
@@ -1439,19 +1789,13 @@ export function VentaForm({
 
       if (buscadorAbierto) return;
 
-      const fila = objetivo?.closest<HTMLElement>("[data-linea-key]") ?? null;
       evento.preventDefault();
-      const key = fila?.dataset.lineaKey ?? null;
-      const linea = key ? lineas.find((actual) => actual.key === key) : undefined;
-      const pendiente = linea && !lineaOcupada(linea) ? linea : undefined;
-      setLineaBuscador(pendiente?.key ?? null);
-      setBusquedaBuscador(pendiente?.codigoSku ?? "");
       setBuscadorAbierto(true);
     }
 
-    window.addEventListener("keydown", alPresionarF2);
-    return () => window.removeEventListener("keydown", alPresionarF2);
-  }, [buscadorAbierto, lineas, soloLectura]);
+    window.addEventListener("keydown", alPresionarAtajo);
+    return () => window.removeEventListener("keydown", alPresionarAtajo);
+  }, [buscadorAbierto, soloLectura]);
 
   async function guardarClienteRapido() {
     setErrorAltaCliente(null);
@@ -1519,6 +1863,7 @@ export function VentaForm({
     try {
       const creado = await crearProducto.mutateAsync({
         codigo: nuevoProducto.codigo.trim() || undefined,
+        codigoBarras: nuevoProducto.codigoBarras.trim() || null,
         nombre: nuevoProducto.nombre,
         presentacion: nuevoProducto.presentacion || undefined,
         unidadMedida: nuevoProducto.unidadMedida,
@@ -1543,10 +1888,11 @@ export function VentaForm({
         proveedorId: null,
         activo: true,
       });
-      agregarProducto(creado, null, { permitirSinStock: true });
-      setAltaProducto(false);
+      agregarProducto(creado, { permitirSinStock: true });
+      cerrarAltaProducto();
       setNuevoProducto({
         codigo: "",
+        codigoBarras: "",
         nombre: "",
         presentacion: "",
         unidadMedida: "unidad",
@@ -1636,7 +1982,7 @@ export function VentaForm({
     }
     const lineaConError = lineas.find((linea) => porLinea[linea.key]);
     if (lineaConError) {
-      document.getElementById(idPrimerCampo(lineaConError))?.focus();
+      document.getElementById(idCampoCantidad(lineaConError))?.focus();
       return;
     }
     if (!cliente) return;
@@ -1705,9 +2051,9 @@ export function VentaForm({
   return (
     <chakra.form id={formId} onSubmit={enviar} noValidate>
       {/*
-        Dos columnas desde `xl`: a la izquierda se arma la venta (datos, ítems,
-        notas) y a la derecha, siempre a la vista, quedan el resumen y el cobro.
-        Por debajo de `xl` la columna lateral baja debajo de los ítems.
+        Dos columnas desde `xl`: la venta ocupa el ancho disponible y el resumen
+        con el cobro queda en una columna angosta y fija (sticky) a la derecha.
+        Por debajo de `xl` esa columna baja debajo de la tabla.
       */}
       <Grid
         templateColumns={{ base: "1fr", xl: "minmax(0, 1fr) 21rem" }}
@@ -1807,7 +2153,7 @@ export function VentaForm({
                         onKeyDown={(evento) => {
                           if (evento.key === "Escape") setListaClientesAbierta(false);
                         }}
-                        placeholder="Ej.: 4567890 o 80012345-6"
+                       // placeholder="Ej.: 4567890 o 80012345-6"
                         autoComplete="off"
                         role="combobox"
                         aria-expanded={mostrarListaClientes}
@@ -1885,7 +2231,7 @@ export function VentaForm({
                     id={ID.clienteNombre}
                     size="sm"
                     value={cliente ? nombreCliente(cliente) : ""}
-                    placeholder="Se completa al elegir el cliente"
+                    //placeholder="Se completa al elegir el cliente"
                     readOnly
                     title={cliente ? nombreCliente(cliente) : undefined}
                   />
@@ -2265,7 +2611,7 @@ export function VentaForm({
                   <Text fontSize="2xs" color="ink.500">
                     {soloLectura
                       ? "Detalle de los ítems facturados."
-                      : "Productos y servicios. Enter en el código, o F2 para el catálogo."}
+                      : "Escaneá el código y Enter. F2 abre el catálogo completo."}
                   </Text>
                 </Flex>
                 <Flex gap="2" align="center" flexShrink={0} wrap="wrap">
@@ -2274,25 +2620,24 @@ export function VentaForm({
                       {lineasOcupadas.length} {lineasOcupadas.length === 1 ? "ítem" : "ítems"}
                     </Badge>
                   )}
-                  {!soloLectura && puede("productos.crear") && (
-                    <Button
-                      type="button"
-                      size="sm"
-                      variant="outline"
-                      onClick={() => setAltaProducto((p) => !p)}
-                      aria-expanded={altaProducto}
-                    >
-                      <Plus size={14} /> Nuevo producto
-                    </Button>
-                  )}
                 </Flex>
               </Flex>
+
+              {!soloLectura && !altaProducto && (
+                <BuscadorRapidoItem
+                  fechaEmision={fechaEmision}
+                  onAgregarProducto={agregarProducto}
+                  onAgregarServicio={agregarServicio}
+                  onCrearProducto={abrirAltaConCodigo}
+                  onAbrirCatalogo={() => setBuscadorAbierto(true)}
+                />
+              )}
 
               {altaProducto && (
                 <PanelAltaRapida
                   abierto={altaProducto}
                   titulo="Alta rápida de producto"
-                  onCerrar={() => setAltaProducto(false)}
+                  onCerrar={cerrarAltaProducto}
                 >
                   <Grid templateColumns={{ base: "1fr", md: "1fr 1fr" }} gap="2.5">
                     <Campo etiqueta="Código interno (SKU)">
@@ -2306,6 +2651,22 @@ export function VentaForm({
                           }))
                         }
                         placeholder="Opcional"
+                        bg="surface"
+                      />
+                    </Campo>
+                    <Campo etiqueta="Código de barras">
+                      <Input
+                        size="sm"
+                        value={nuevoProducto.codigoBarras}
+                        onChange={(evento) =>
+                          setNuevoProducto((previo) => ({
+                            ...previo,
+                            codigoBarras: evento.target.value,
+                          }))
+                        }
+                        placeholder="Escaneá o escribí el código"
+                        fontFamily="mono"
+                        autoComplete="off"
                         bg="surface"
                       />
                     </Campo>
@@ -2334,6 +2695,7 @@ export function VentaForm({
                     <Campo etiqueta="Nombre" requerido>
                       <Input
                         size="sm"
+                        autoFocus
                         value={nuevoProducto.nombre}
                         onChange={(evento) =>
                           setNuevoProducto((previo) => ({ ...previo, nombre: evento.target.value }))
@@ -2442,7 +2804,7 @@ export function VentaForm({
                     </Alert>
                   )}
                   <Flex justify="flex-end" gap="2" mt="2">
-                    <Button type="button" variant="ghost" size="xs" onClick={() => setAltaProducto(false)}>
+                    <Button type="button" variant="ghost" size="xs" onClick={cerrarAltaProducto}>
                       Cancelar
                     </Button>
                     <Button
@@ -2492,6 +2854,17 @@ export function VentaForm({
                     </Table.Row>
                   </Table.Header>
                   <Table.Body>
+                    {lineas.length === 0 && (
+                      <Table.Row>
+                        <Table.Cell colSpan={8} py="6" textAlign="center">
+                          <Text fontSize="xs" color="ink.500">
+                            {soloLectura
+                              ? "Esta venta no tiene ítems."
+                              : "El carrito está vacío. Escaneá un código o buscá arriba para empezar."}
+                          </Text>
+                        </Table.Cell>
+                      </Table.Row>
+                    )}
                     {lineas.map((linea, idx) => (
                       <FilaVenta
                         key={linea.key}
@@ -2499,11 +2872,8 @@ export function VentaForm({
                         linea={linea}
                         moneda={moneda}
                         error={erroresLineas[linea.key]}
-                        resolviendoSku={skuEnCurso === linea.key}
-                        conAyuda={linea.key === primeraVacia && lineasOcupadas.length === 0}
                         mostrarStock={!soloLectura}
                         onCambiar={(cambios) => cambiarLinea(linea.key, cambios)}
-                        onResolverSku={(codigo) => void resolverSku(linea.key, codigo)}
                         onQuitar={() => quitarLinea(linea.key)}
                       />
                     ))}
@@ -2515,8 +2885,9 @@ export function VentaForm({
         </chakra.fieldset>
 
         {/*
-          Columna lateral: queda fuera del fieldset a propósito. Una factura activa
-          está en solo lectura, pero igual tiene que poder cobrarse.
+          Resumen y cobro: fuera del fieldset a propósito. Una factura activa está
+          en solo lectura, pero igual tiene que poder cobrarse. La columna es
+          sticky para leer los totales sin bajar hasta el final del formulario.
         */}
         <Stack
           gap="3"
@@ -2525,14 +2896,20 @@ export function VentaForm({
           maxH={{ xl: "calc(var(--vetsirio-vh, 100dvh) - 8rem)" }}
           overflowY={{ xl: "auto" }}
         >
-          <Box bg="brand.900" color="white" borderRadius="lg" p="3.5">
-            <Flex align="center" justify="space-between" gap="2" mb="2.5">
+          <Box bg="brand.900" color="white" borderRadius="lg" p="3">
+            <Flex align="center" justify="space-between" gap="2" mb="2">
               <Text fontSize="xs" fontWeight="bold">
                 Resumen
               </Text>
               <Flex gap="1">
                 <Badge
-                  colorPalette={estadoMostrado === "ANULADA" ? "red" : esPendiente ? "orange" : "green"}
+                  colorPalette={
+                    estadoMostrado === "ANULADA"
+                      ? "red"
+                      : esPendiente
+                        ? "orange"
+                        : "green"
+                  }
                   variant="solid"
                   size="xs"
                 >
@@ -2543,7 +2920,8 @@ export function VentaForm({
                 </Badge>
               </Flex>
             </Flex>
-            <Stack gap="1.5" fontSize="xs">
+
+            <Stack gap="1" fontSize="xs">
               <Flex justify="space-between" gap="2">
                 <Text color="brand.200">Subtotal</Text>
                 <Text fontWeight="semibold" fontVariantNumeric="tabular-nums">
@@ -2553,29 +2931,46 @@ export function VentaForm({
               {filasIva.map((fila) => (
                 <Flex key={fila.etiqueta} justify="space-between" gap="2">
                   <Text color="brand.200">{fila.etiqueta}</Text>
-                  <Text fontVariantNumeric="tabular-nums">{formatearMonto(moneda, fila.valor)}</Text>
+                  <Text fontVariantNumeric="tabular-nums">
+                    {formatearMonto(moneda, fila.valor)}
+                  </Text>
                 </Flex>
               ))}
               {filasIva.length > 1 && (
                 <Flex justify="space-between" gap="2">
                   <Text color="brand.200">IVA total</Text>
-                  <Text fontVariantNumeric="tabular-nums">{formatearMonto(moneda, totales.iva)}</Text>
+                  <Text fontVariantNumeric="tabular-nums">
+                    {formatearMonto(moneda, totales.iva)}
+                  </Text>
                 </Flex>
               )}
             </Stack>
-            <Box borderTopWidth="1px" borderColor="brand.700" mt="2.5" pt="2.5">
+
+            <Box borderTopWidth="1px" borderColor="brand.700" mt="2" pt="2">
               <Flex justify="space-between" align="flex-end" gap="2">
                 <Text fontSize="xs" color="brand.200">
                   Total ({moneda})
                 </Text>
-                <Text fontSize="xl" fontWeight="bold" fontVariantNumeric="tabular-nums" lineHeight="1">
+                <Text
+                  fontSize="lg"
+                  fontWeight="bold"
+                  fontVariantNumeric="tabular-nums"
+                  lineHeight="1"
+                >
                   {formatearMonto(moneda, totales.total)}
                 </Text>
               </Flex>
             </Box>
+
+            {lineasCalculo.length === 0 && (
+              <Text fontSize="2xs" color="brand.200" mt="1.5">
+                Agregá ítems para ver los totales.
+              </Text>
+            )}
+
             {condicionPago === "credito" && fechaVencimiento && (
-              <Flex align="center" gap="1" mt="2" color="brand.200" fontSize="2xs">
-                <CalendarDays size={12} />
+              <Flex align="center" gap="1" mt="1.5" color="brand.200" fontSize="2xs">
+                <CalendarDays size={11} />
                 Vence el {formatFechaCalendario(fechaVencimiento)}
               </Flex>
             )}
@@ -2611,14 +3006,19 @@ export function VentaForm({
 
       {buscadorAbierto && (
         <BuscadorItemsModal
-          key={`${lineaBuscador ?? "libre"}:${busquedaBuscador}`}
           abierto
-          busquedaInicial={busquedaBuscador}
+          busquedaInicial=""
           tipoInicial="producto"
           fechaEmision={fechaEmision}
           onCerrar={cerrarBuscador}
-          onSeleccionarProducto={(producto) => agregarProducto(producto, lineaBuscador)}
-          onSeleccionarServicio={(servicio) => agregarServicio(servicio, lineaBuscador)}
+          onSeleccionarProducto={(producto) => {
+            agregarProducto(producto);
+            cerrarBuscador();
+          }}
+          onSeleccionarServicio={(servicio) => {
+            agregarServicio(servicio);
+            cerrarBuscador();
+          }}
         />
       )}
     </chakra.form>
