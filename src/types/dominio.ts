@@ -421,7 +421,7 @@ export interface Consulta {
   temperatura: string | number | null;
   frecuenciaCardiaca: number | null;
   frecuenciaRespiratoria: number | null;
-  paciente: Pick<Paciente, "id" | "nombre" | "especie" | "cliente">;
+  paciente: Pick<Paciente, "id" | "nombre" | "especie" | "cliente" | "fotoUrl">;
   veterinario: Pick<Usuario, "id" | "nombre" | "apellido" | "especialidad">;
   archivos?: ArchivoConsulta[];
   prescripciones?: PrescripcionConsulta[];
@@ -445,7 +445,7 @@ export interface Vacunacion {
   loteVenceEn: string | null;
   certificadoUrl: string | null;
   creadoEn: string;
-  paciente: Pick<Paciente, "id" | "nombre" | "especie" | "cliente">;
+  paciente: Pick<Paciente, "id" | "nombre" | "especie" | "cliente" | "fotoUrl">;
   aplicadaPor: Pick<Usuario, "id" | "nombre" | "apellido"> | null;
 }
 
@@ -476,7 +476,7 @@ export interface Tratamiento {
   notas?: string | null;
   creadoEn?: string;
   actualizadoEn?: string;
-  paciente: Pick<Paciente, "id" | "nombre" | "especie" | "cliente">;
+  paciente: Pick<Paciente, "id" | "nombre" | "especie" | "cliente" | "fotoUrl">;
   veterinario: Pick<Usuario, "id" | "nombre" | "apellido" | "especialidad">;
   dosis: TratamientoDosis[];
 }
@@ -501,7 +501,7 @@ export interface GroomingSesion {
   fotoAntesUrl: string | null;
   fotoDespuesUrl: string | null;
   creadoEn?: string;
-  paciente: Pick<Paciente, "id" | "nombre" | "especie" | "cliente">;
+  paciente: Pick<Paciente, "id" | "nombre" | "especie" | "cliente" | "fotoUrl">;
   peluquero: Pick<Usuario, "id" | "nombre" | "apellido"> | null;
   cita: {
     id: number;

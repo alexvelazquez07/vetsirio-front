@@ -1,5 +1,4 @@
 import {
-  Avatar,
   Badge,
   Box,
   Button,
@@ -26,6 +25,7 @@ import {
 import { useEffect, useState, type FormEvent, type ReactNode } from "react";
 
 import { FormDialog } from "@/components/data/FormDialog";
+import { AvatarMascota } from "@/components/data/FotoMascota";
 import { Alert } from "@/components/ui/alert";
 import { toaster } from "@/components/ui/toaster";
 import { useAuth } from "@/features/auth/auth.store";
@@ -197,14 +197,6 @@ function Campo({
         ) : null}
       </Field.Root>
     </Box>
-  );
-}
-
-function AvatarPaciente({ nombre }: { nombre: string }) {
-  return (
-    <Avatar.Root size="sm" colorPalette="brand" flexShrink={0}>
-      <Avatar.Fallback name={nombre} />
-    </Avatar.Root>
   );
 }
 
@@ -505,7 +497,17 @@ export function TratamientoForm({
                 borderRadius="lg"
                 wrap="wrap"
               >
-                <AvatarPaciente nombre={pacienteSeleccionado.nombre} />
+                <AvatarMascota
+                  nombre={pacienteSeleccionado.nombre}
+                  fotoUrl={pacienteSeleccionado.fotoUrl}
+                  size="sm"
+                  detalle={[
+                    pacienteSeleccionado.especie?.nombre,
+                    nombreResponsable(pacienteSeleccionado),
+                  ]
+                    .filter(Boolean)
+                    .join(" · ")}
+                />
                 <Box minW="0" flex="1">
                   <Flex align="center" gap="2" wrap="wrap">
                     <Text fontWeight="semibold" color="brand.fg" truncate>
@@ -636,7 +638,17 @@ export function TratamientoForm({
                             borderRadius="md"
                             bg={activo ? "brand.subtle" : "transparent"}
                           >
-                            <AvatarPaciente nombre={paciente.nombre} />
+                            <AvatarMascota
+                              nombre={paciente.nombre}
+                              fotoUrl={paciente.fotoUrl}
+                              size="sm"
+                              detalle={[
+                                paciente.especie?.nombre,
+                                nombreResponsable(paciente),
+                              ]
+                                .filter(Boolean)
+                                .join(" · ")}
+                            />
                             <Box minW="0">
                               <Text
                                 fontSize="sm"

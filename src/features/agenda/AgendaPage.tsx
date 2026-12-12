@@ -22,7 +22,6 @@ import {
   Check,
   Clock3,
   Pencil,
-  PawPrint,
   Palette,
   Plus,
   RotateCcw,
@@ -35,6 +34,7 @@ import {
 import { useEffect, useMemo, useState } from "react";
 
 import { FormDialog } from "@/components/data/FormDialog";
+import { AvatarMascota } from "@/components/data/FotoMascota";
 import { useBusquedaDiferida } from "@/components/data/Paginacion";
 import {
   DialogBody,
@@ -1307,15 +1307,24 @@ function TarjetaCita({
           </Box>
         )}
       </Flex>
-      <Text
-        fontSize="xs"
-        fontWeight="semibold"
-        truncate
-        mt="0.5"
-        textDecoration={cancelada ? "line-through" : undefined}
-      >
-        {cita.paciente.nombre}
-      </Text>
+      <Flex align="center" gap="1.5" mt="0.5" minW={0}>
+        <AvatarMascota
+          nombre={cita.paciente.nombre}
+          fotoUrl={cita.paciente.fotoUrl}
+          size="2xs"
+          detalle={[cita.paciente.especie?.nombre, nombreCliente(cita.paciente)]
+            .filter(Boolean)
+            .join(" · ")}
+        />
+        <Text
+          fontSize="xs"
+          fontWeight="semibold"
+          truncate
+          textDecoration={cancelada ? "line-through" : undefined}
+        >
+          {cita.paciente.nombre}
+        </Text>
+      </Flex>
       <Text fontSize="xs" color="ink.600" truncate>
         {nombreMotivoCita(cita)}
       </Text>
@@ -1444,6 +1453,17 @@ function CalendarioMes({
                   >
                     <Flex align="center" gap="1.5">
                       <PuntoEstado estado={cita.estado} />
+                      <AvatarMascota
+                        nombre={cita.paciente.nombre}
+                        fotoUrl={cita.paciente.fotoUrl}
+                        size="2xs"
+                        detalle={[
+                          cita.paciente.especie?.nombre,
+                          nombreCliente(cita.paciente),
+                        ]
+                          .filter(Boolean)
+                          .join(" · ")}
+                      />
                       <Text
                         fontSize="xs"
                         fontWeight="semibold"
@@ -1737,17 +1757,14 @@ function FormularioCita({
               bg="brand.subtle"
               p="3"
             >
-              <Flex
-                align="center"
-                justify="center"
-                w="9"
-                h="9"
-                borderRadius="full"
-                bg="surface"
-                color="brand.fg"
-              >
-                <PawPrint size={17} />
-              </Flex>
+              <AvatarMascota
+                nombre={paciente.nombre}
+                fotoUrl={paciente.fotoUrl}
+                size="md"
+                detalle={[paciente.especie?.nombre, nombreCliente(paciente)]
+                  .filter(Boolean)
+                  .join(" · ")}
+              />
               <Box minW={0} flex="1">
                 <Text fontSize="sm" fontWeight="semibold" color="ink.900">
                   {paciente.nombre}
@@ -1931,7 +1948,17 @@ function FormularioCita({
                         py="2.5"
                         onClick={() => seleccionarPaciente(resultado)}
                       >
-                        <PawPrint size={16} />
+                        <AvatarMascota
+                          nombre={resultado.nombre}
+                          fotoUrl={resultado.fotoUrl}
+                          size="sm"
+                          detalle={[
+                            resultado.especie?.nombre,
+                            nombreCliente(resultado),
+                          ]
+                            .filter(Boolean)
+                            .join(" · ")}
+                        />
                         <Box textAlign="left" minW={0}>
                           <Text fontSize="sm" fontWeight="semibold">
                             {resultado.nombre}
@@ -2636,18 +2663,17 @@ function DetalleCita({
             </chakra.button>
             <DialogBody p="5" flex="1" minH="0" overflowY="auto">
               <Flex align="center" gap="3" mb="5">
-                <Flex
-                  align="center"
-                  justify="center"
-                  w="12"
-                  h="12"
-                  borderRadius="full"
-                  bg="brand.subtle"
-                  color="brand.fg"
-                  flexShrink={0}
-                >
-                  <PawPrint size={22} />
-                </Flex>
+                <AvatarMascota
+                  nombre={cita.paciente.nombre}
+                  fotoUrl={cita.paciente.fotoUrl}
+                  size="lg"
+                  detalle={[
+                    cita.paciente.especie?.nombre,
+                    nombreCliente(cita.paciente),
+                  ]
+                    .filter(Boolean)
+                    .join(" · ")}
+                />
                 <Box minW={0}>
                   <Heading size="md" color="ink.900">
                     {cita.paciente.nombre}

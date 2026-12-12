@@ -931,8 +931,29 @@ export function PacientesPage() {
         }}
         size="xl"
       >
-        <DialogContent maxW="min(92vw, 56rem)" p="4">
-          <DialogHeader>
+        <DialogContent maxW="min(92vw, 56rem)" p="4" position="relative">
+          <chakra.button
+            type="button"
+            onClick={() => setFotoAmpliada(null)}
+            position="absolute"
+            top="3"
+            right="3"
+            zIndex="2"
+            display="flex"
+            alignItems="center"
+            justifyContent="center"
+            w="10"
+            h="10"
+            p="0"
+            borderRadius="full"
+            color="white"
+            bg="blackAlpha.600"
+            _hover={{ bg: "blackAlpha.700" }}
+            aria-label="Cerrar vista ampliada"
+          >
+            <X size={18} />
+          </chakra.button>
+          <DialogHeader pr="12">
             <Flex align="center" gap="3">
               {fotoAmpliada && <AvatarMascota paciente={fotoAmpliada} size="sm" />}
               <Box minW="0">

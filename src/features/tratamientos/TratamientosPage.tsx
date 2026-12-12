@@ -1,5 +1,4 @@
 import {
-  Avatar,
   Badge,
   Box,
   Button,
@@ -37,6 +36,7 @@ import {
 import { useSearchParams } from "react-router-dom";
 
 import { DataTable } from "@/components/data/DataTable";
+import { AvatarMascota } from "@/components/data/FotoMascota";
 import { Paginacion, useBusquedaDiferida } from "@/components/data/Paginacion";
 import { PageHeader, Panel, PanelHeader } from "@/components/layout/PageHeader";
 import { Alert } from "@/components/ui/alert";
@@ -91,8 +91,8 @@ function diaYHora(fechaISO: string) {
   };
 }
 
-function nombreResponsable(tratamiento: Tratamiento) {
-  const cliente = tratamiento.paciente.cliente;
+function nombreCliente(paciente: Tratamiento["paciente"]) {
+  const cliente = paciente.cliente;
   if (!cliente) return "Responsable sin registrar";
   return (
     [cliente.nombres, cliente.apellidos].filter(Boolean).join(" ") ||
@@ -102,6 +102,10 @@ function nombreResponsable(tratamiento: Tratamiento) {
   );
 }
 
+function nombreResponsable(tratamiento: Tratamiento) {
+  return nombreCliente(tratamiento.paciente);
+}
+
 function progreso(dosis: Tratamiento["dosis"]) {
   const total = dosis.length;
   const hechas = dosis.filter((item) => item.administrada).length;
@@ -109,20 +113,6 @@ function progreso(dosis: Tratamiento["dosis"]) {
 }
 
 /* ─────────────────────────────── Componentes de apoyo ─────────────────────────────── */
-
-function AvatarPaciente({
-  nombre,
-  size = "md",
-}: {
-  nombre: string;
-  size?: "sm" | "md" | "lg" | "xl";
-}) {
-  return (
-    <Avatar.Root size={size} colorPalette="brand" flexShrink={0}>
-      <Avatar.Fallback name={nombre} />
-    </Avatar.Root>
-  );
-}
 
 function Tarjeta({
   children,
@@ -238,7 +228,17 @@ function columnasTratamientos(
       header: "Paciente",
       cell: ({ row }) => (
         <Flex align="center" gap="3" minW="44">
-          <AvatarPaciente nombre={row.original.paciente.nombre} size="sm" />
+          <AvatarMascota
+            nombre={row.original.paciente.nombre}
+            fotoUrl={row.original.paciente.fotoUrl}
+            size="sm"
+            detalle={[
+              row.original.paciente.especie?.nombre,
+              nombreResponsable(row.original),
+            ]
+              .filter(Boolean)
+              .join(" · ")}
+          />
           <Box minW="0">
             <Text fontWeight="semibold" color="ink.900" truncate>
               {row.original.paciente.nombre}
@@ -435,7 +435,8 @@ export function TratamientosPage() {
   }
 
   const total = consulta.data?.total ?? 0;
-  const nombrePacienteFiltrado = consulta.data?.items[0]?.paciente.nombre;
+  const pacienteFiltrado = consulta.data?.items[0]?.paciente;
+  const nombrePacienteFiltrado = pacienteFiltrado?.nombre;
   const datosFicha = detalle.data;
   const resumenFicha = datosFicha ? progreso(datosFicha.dosis) : null;
 
@@ -466,8 +467,18 @@ export function TratamientosPage() {
           borderColor="brand.emphasized"
           borderRadius="lg"
         >
-          {nombrePacienteFiltrado && (
-            <AvatarPaciente nombre={nombrePacienteFiltrado} size="sm" />
+          {pacienteFiltrado && (
+            <AvatarMascota
+              nombre={pacienteFiltrado.nombre}
+              fotoUrl={pacienteFiltrado.fotoUrl}
+              size="sm"
+              detalle={[
+                pacienteFiltrado.especie?.nombre,
+                nombreCliente(pacienteFiltrado),
+              ]
+                .filter(Boolean)
+                .join(" · ")}
+            />
           )}
           <Box flex="1" minW="12rem">
             <Text fontSize="sm" fontWeight="semibold" color="brand.fg">
@@ -743,9 +754,16 @@ export function TratamientosPage() {
               <Stack gap="4">
                 <Tarjeta>
                   <Flex align="center" gap="4" wrap="wrap">
-                    <AvatarPaciente
+                    <AvatarMascota
                       nombre={datosFicha.paciente.nombre}
+                      fotoUrl={datosFicha.paciente.fotoUrl}
                       size="xl"
+                      detalle={[
+                        datosFicha.paciente.especie?.nombre,
+                        nombreResponsable(datosFicha),
+                      ]
+                        .filter(Boolean)
+                        .join(" · ")}
                     />
                     <Box flex="1" minW="12rem">
                       <Flex align="center" gap="2" wrap="wrap">

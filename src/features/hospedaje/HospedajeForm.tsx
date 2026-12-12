@@ -49,7 +49,7 @@ import {
   type HospedajeFormData,
   type PacienteHospedaje,
 } from "./hospedaje.service";
-import { AvatarMascota } from "./HospedajePartes";
+import { AvatarMascota } from "@/components/data/FotoMascota";
 import {
   desdeISOFechaHora,
   nombreResponsable,
@@ -305,13 +305,13 @@ export function HospedajeForm({
       }
       textoConfirmar={hospedaje ? "Guardar cambios" : "Registrar ingreso"}
       guardando={guardando}
+      bloquearCierre={guardando}
       onConfirmar={() => {
         const formulario = document.getElementById(
           ID_FORMULARIO,
         ) as HTMLFormElement | null;
         formulario?.requestSubmit();
       }}
-      bloquearCierre
       ancho="2xl"
     >
       <form id={ID_FORMULARIO} onSubmit={enviar}>
