@@ -370,6 +370,7 @@ export function GroomingForm({
       nombre: sesion.paciente.nombre,
       especie: sesion.paciente.especie,
       cliente: sesion.paciente.cliente,
+      fotoUrl: sesion.paciente.fotoUrl
     };
     setPacienteSeleccionado(paciente);
     setTextoPaciente(paciente.nombre);
