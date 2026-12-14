@@ -41,6 +41,7 @@ import {
   POR_PAGINA,
   useActualizarUsuario,
   useCrearUsuario,
+  useCupoPersonal,
   useDesactivarUsuario,
   usePersonal,
   usePersonalDetalle,
@@ -83,6 +84,7 @@ export function PersonalPage() {
     rolId: rolFiltro ? Number(rolFiltro) : undefined,
   });
   const roles = useRolesPersonal();
+  const cupo = useCupoPersonal();
   const detalle = usePersonalDetalle(
     dialogo.editando ? (dialogo.id ?? undefined) : undefined,
   );
@@ -424,7 +426,16 @@ export function PersonalPage() {
         descripcion="Usuarios, roles y permisos del equipo de la veterinaria."
         acciones={
           vista === "equipo" && puede("usuarios.crear") ? (
-            <Button colorPalette="brand" onClick={dialogo.abrirCrear}>
+            <Button
+              colorPalette="brand"
+              onClick={dialogo.abrirCrear}
+              disabled={cupo.data?.disponibles === 0}
+              title={
+                cupo.data?.disponibles === 0
+                  ? "Ya usaste todos los usuarios del plan"
+                  : undefined
+              }
+            >
               <Flex align="center" gap="2">
                 <UserPlus size={17} />
                 <chakra.span>Nuevo integrante</chakra.span>
@@ -433,6 +444,17 @@ export function PersonalPage() {
           ) : null
         }
       />
+
+      {vista === "equipo" && cupo.data && cupo.data.disponibles === 0 && (
+        <Alert
+          status="warning"
+          title={`Usaste los ${cupo.data.maxUsuarios} usuarios del plan`}
+          mb="4"
+        >
+          Para sumar otro integrante, desactivá a alguien o contactá al soporte
+          para ampliar el cupo.
+        </Alert>
+      )}
 
       <Panel flush>
         <Box
@@ -448,7 +470,22 @@ export function PersonalPage() {
             size="md"
           >
             <Tabs.List borderBottomWidth="0">
-              <Tabs.Trigger value="equipo">Equipo</Tabs.Trigger>
+              <Tabs.Trigger value="equipo">
+                <Flex align="center" gap="2">
+                  Equipo
+                  {cupo.data && (
+                    <Badge
+                      colorPalette={
+                        cupo.data.disponibles === 0 ? "orange" : "gray"
+                      }
+                      variant="subtle"
+                      size="sm"
+                    >
+                      {cupo.data.activos}/{cupo.data.maxUsuarios}
+                    </Badge>
+                  )}
+                </Flex>
+              </Tabs.Trigger>
               <Tabs.Trigger value="roles">Roles y permisos</Tabs.Trigger>
             </Tabs.List>
           </Tabs.Root>

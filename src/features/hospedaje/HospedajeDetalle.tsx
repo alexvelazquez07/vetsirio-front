@@ -2,13 +2,18 @@ import {
   Badge,
   Box,
   Button,
+  Card,
+  DataList,
   Field,
   Flex,
   Grid,
   Input,
   NativeSelect,
+  Progress,
   Skeleton,
   Stack,
+  Stat,
+  Tabs,
   Text,
   Textarea,
   chakra,
@@ -21,6 +26,7 @@ import {
   ClipboardList,
   DoorOpen,
   LogOut,
+  MapPin,
   PawPrint,
   Pencil,
   Phone,
@@ -29,9 +35,11 @@ import {
   Stethoscope,
   Thermometer,
   Utensils,
+  Wallet,
   X,
   ZoomIn,
 } from "lucide-react";
+import type { LucideIcon } from "lucide-react";
 import { useState, type FormEvent, type ReactNode } from "react";
 
 import { FormDialog } from "@/components/data/FormDialog";
@@ -84,6 +92,8 @@ interface HospedajeDetalleProps {
   onClose: () => void;
   onEditar: (hospedaje: Hospedaje) => void;
 }
+
+const MS_DIA = 86_400_000;
 
 export function HospedajeDetalle({
   hospedajeId,
@@ -138,6 +148,27 @@ export function HospedajeDetalle({
   );
 }
 
+/** Avance de la estadía contra el alta prevista; sólo mientras sigue activa. */
+function avanceEstadia(hospedaje: HospedajeDetalleData) {
+  const activo =
+    hospedaje.estado === "internado" || hospedaje.estado === "observacion";
+  if (!activo || !hospedaje.altaPrevista) return null;
+
+  const ingreso = new Date(hospedaje.fechaIngreso).getTime();
+  const alta = new Date(hospedaje.altaPrevista).getTime();
+  if (Number.isNaN(ingreso) || Number.isNaN(alta)) return null;
+
+  const total = Math.max(1, Math.ceil((alta - ingreso) / MS_DIA));
+  const transcurridos = Number(hospedaje.diasHospedado) || 0;
+  const restantes = total - transcurridos;
+
+  return {
+    porcentaje: Math.min(100, Math.max(0, (transcurridos / total) * 100)),
+    restantes,
+    vencida: alta + MS_DIA < Date.now(),
+  };
+}
+
 function Contenido({
   hospedaje,
   onClose,
@@ -149,14 +180,18 @@ function Contenido({
 }) {
   const { puede } = useAuth();
   const cambiarEstado = useCambiarEstadoHospedaje();
+  const [pestana, setPestana] = useState("resumen");
   const [altaAbierta, setAltaAbierta] = useState(false);
   const [cancelarAbierta, setCancelarAbierta] = useState(false);
   const [fotoAmpliada, setFotoAmpliada] = useState<FotoPaciente | null>(null);
 
   const esActivo =
     hospedaje.estado === "internado" || hospedaje.estado === "observacion";
+  const estaCerrado =
+    hospedaje.estado === "alta" || hospedaje.estado === "fallecido";
   const puedeEditar = puede("hospedaje.editar");
   const paciente = hospedaje.paciente;
+  const avance = avanceEstadia(hospedaje);
 
   function mostrarFoto() {
     setFotoAmpliada({
@@ -273,11 +308,7 @@ function Contenido({
           />
 
           {(hospedaje.requiereAislamiento || paciente.alergias) && (
-            <Alert
-              status="warning"
-              rounded="md"
-              title="Alertas del paciente"
-            >
+            <Alert status="warning" rounded="md" title="Alertas del paciente">
               <Stack gap="1">
                 {hospedaje.requiereAislamiento && (
                   <Text fontSize="sm">
@@ -294,134 +325,214 @@ function Contenido({
             </Alert>
           )}
 
+          {/* Lo que más se consulta, siempre a la vista. */}
           <Grid
             templateColumns={{ base: "1fr", md: "repeat(3, minmax(0, 1fr))" }}
             gap="3"
           >
-            <Dato
-              icono={ClipboardList}
-              titulo="Motivo"
-              valor={hospedaje.motivo}
+            <Indicador
+              icono={BedDouble}
+              etiqueta="Estadía"
+              valor={textoEstadia(hospedaje.diasHospedado)}
+              ayuda={`Desde ${fechaHora(hospedaje.fechaIngreso)}`}
             />
-            <Dato
-              icono={Stethoscope}
-              titulo="Tipo"
-              valor={etiquetaTipoHospedaje(hospedaje.tipo)}
-            />
-            <Dato
-              icono={CalendarDays}
-              titulo="Ingreso"
-              valor={fechaHora(hospedaje.fechaIngreso)}
-            />
-            <Dato
+
+            <Indicador
               icono={DoorOpen}
-              titulo="Alta prevista"
+              etiqueta="Alta prevista"
               valor={
                 hospedaje.altaPrevista
                   ? fechaCalendario(hospedaje.altaPrevista)
                   : "Sin fecha"
               }
-            />
-            <Dato
-              icono={BedDouble}
-              titulo="Estadía"
-              valor={textoEstadia(hospedaje.diasHospedado)}
-            />
-            <Dato
-              icono={Activity}
-              titulo="Ubicación"
-              valor={
-                [hospedaje.sector, hospedaje.jaula]
-                  .filter(Boolean)
-                  .join(" · ") || "Sin asignar"
+              ayuda={
+                avance
+                  ? avance.vencida
+                    ? "La fecha prevista ya pasó"
+                    : avance.restantes > 0
+                      ? `Faltan ${avance.restantes} ${avance.restantes === 1 ? "día" : "días"}`
+                      : "Corresponde dar el alta hoy"
+                  : undefined
               }
-            />
-            <Dato
-              icono={Stethoscope}
-              titulo="Responsable"
-              valor={
-                hospedaje.veterinario
-                  ? `${hospedaje.veterinario.nombre} ${hospedaje.veterinario.apellido}`
-                  : "Sin asignar"
-              }
-            />
-            <Dato
-              icono={Thermometer}
-              titulo="Signos al ingreso"
-              valor={signosIngreso(hospedaje)}
-            />
-            <Dato
-              icono={CheckCircle2}
-              titulo="Total estimado"
+              alerta={avance?.vencida}
+            >
+              {avance && (
+                <Progress.Root
+                  value={avance.porcentaje}
+                  size="xs"
+                  mt="2"
+                  colorPalette={avance.vencida ? "orange" : "brand"}
+                  aria-label="Avance de la estadía"
+                >
+                  <Progress.Track>
+                    <Progress.Range />
+                  </Progress.Track>
+                </Progress.Root>
+              )}
+            </Indicador>
+
+            <Indicador
+              icono={Wallet}
+              etiqueta="Total estimado"
               valor={
                 hospedaje.totalEstimado != null
-                  ? `${formatMoneda(hospedaje.totalEstimado)} (${textoEstadia(hospedaje.diasHospedado)})`
-                  : "Sin tarifa cargada"
+                  ? formatMoneda(hospedaje.totalEstimado)
+                  : "Sin tarifa"
+              }
+              ayuda={
+                hospedaje.tarifaDiaria != null
+                  ? `${formatMoneda(hospedaje.tarifaDiaria)} por día`
+                  : "No hay tarifa diaria cargada"
               }
             />
           </Grid>
 
-          {hospedaje.estado === "alta" || hospedaje.estado === "fallecido" ? (
-            <Seccion icono={LogOut} titulo="Cierre de la estadía">
-              <Grid
-                templateColumns={{
-                  base: "1fr",
-                  md: "repeat(2, minmax(0, 1fr))",
-                }}
-                gap="3"
-              >
-                <Dato
-                  icono={CalendarDays}
-                  titulo="Fecha de cierre"
-                  valor={fechaHora(hospedaje.fechaAlta)}
-                />
-                <Dato
-                  icono={ClipboardList}
-                  titulo="Motivo"
-                  valor={hospedaje.motivoAlta || "Sin detalle"}
-                />
-              </Grid>
-              {hospedaje.indicacionesAlta && (
-                <Texto
-                  titulo="Indicaciones al alta"
-                  valor={hospedaje.indicacionesAlta}
-                />
-              )}
-            </Seccion>
-          ) : null}
-
-          <Grid
-            templateColumns={{ base: "1fr", lg: "repeat(2, minmax(0, 1fr))" }}
-            gap="4"
+          <Tabs.Root
+            value={pestana}
+            onValueChange={(cambio) => setPestana(cambio.value)}
+            variant="line"
+            size="md"
+            lazyMount
           >
-            <Seccion icono={ClipboardList} titulo="Datos clínicos">
-              <Texto titulo="Diagnóstico" valor={hospedaje.diagnostico} />
-              <Texto titulo="Indicaciones" valor={hospedaje.indicaciones} />
-              <Texto titulo="Observaciones" valor={hospedaje.observaciones} />
-            </Seccion>
+            <Tabs.List
+              borderBottomWidth="1px"
+              borderColor="ink.200"
+              overflowX="auto"
+              flexWrap="nowrap"
+            >
+              <Tabs.Trigger value="resumen">
+                <ClipboardList size={15} /> Resumen
+              </Tabs.Trigger>
+              <Tabs.Trigger value="clinico">
+                <Stethoscope size={15} /> Clínico y contacto
+              </Tabs.Trigger>
+              <Tabs.Trigger value="bitacora">
+                <Activity size={15} /> Bitácora
+                <Badge size="sm" variant="subtle" colorPalette="gray" ml="1.5">
+                  {hospedaje.cuidados.length}
+                </Badge>
+              </Tabs.Trigger>
+            </Tabs.List>
 
-            <Seccion icono={Phone} titulo="Contacto y logística">
-              <Texto
-                titulo="Contacto de emergencia"
-                valor={
-                  [
-                    hospedaje.contactoEmergenciaNombre,
-                    hospedaje.contactoEmergenciaTelefono,
-                  ]
-                    .filter(Boolean)
-                    .join(" · ") || null
-                }
+            <Tabs.Content value="resumen" pt="4">
+              <Stack gap="4">
+                <Bloque icono={ClipboardList} titulo="Datos de la estadía">
+                  <ListaDatos columnas>
+                    <DatoLista
+                      icono={ClipboardList}
+                      titulo="Motivo"
+                      valor={hospedaje.motivo}
+                    />
+                    <DatoLista
+                      icono={Stethoscope}
+                      titulo="Tipo"
+                      valor={etiquetaTipoHospedaje(hospedaje.tipo)}
+                    />
+                    <DatoLista
+                      icono={CalendarDays}
+                      titulo="Ingreso"
+                      valor={fechaHora(hospedaje.fechaIngreso)}
+                    />
+                    <DatoLista
+                      icono={MapPin}
+                      titulo="Ubicación"
+                      valor={
+                        [hospedaje.sector, hospedaje.jaula]
+                          .filter(Boolean)
+                          .join(" · ") || "Sin asignar"
+                      }
+                    />
+                    <DatoLista
+                      icono={Stethoscope}
+                      titulo="Responsable"
+                      valor={
+                        hospedaje.veterinario
+                          ? `${hospedaje.veterinario.nombre} ${hospedaje.veterinario.apellido}`
+                          : "Sin asignar"
+                      }
+                    />
+                    <DatoLista
+                      icono={Thermometer}
+                      titulo="Signos al ingreso"
+                      valor={signosIngreso(hospedaje)}
+                    />
+                  </ListaDatos>
+                </Bloque>
+
+                {estaCerrado && (
+                  <Bloque icono={LogOut} titulo="Cierre de la estadía">
+                    <ListaDatos columnas>
+                      <DatoLista
+                        icono={CalendarDays}
+                        titulo="Fecha de cierre"
+                        valor={fechaHora(hospedaje.fechaAlta)}
+                      />
+                      <DatoLista
+                        icono={ClipboardList}
+                        titulo="Motivo"
+                        valor={hospedaje.motivoAlta || "Sin detalle"}
+                      />
+                      {hospedaje.indicacionesAlta && (
+                        <DatoLista
+                          icono={Pill}
+                          titulo="Indicaciones al alta"
+                          valor={hospedaje.indicacionesAlta}
+                          ancho
+                        />
+                      )}
+                    </ListaDatos>
+                  </Bloque>
+                )}
+              </Stack>
+            </Tabs.Content>
+
+            <Tabs.Content value="clinico" pt="4">
+              <Grid
+                templateColumns={{ base: "1fr", lg: "repeat(2, minmax(0, 1fr))" }}
+                gap="4"
+                alignItems="start"
+              >
+                <Bloque icono={Stethoscope} titulo="Datos clínicos">
+                  <ListaDatos>
+                    <DatoLista titulo="Diagnóstico" valor={hospedaje.diagnostico} texto />
+                    <DatoLista titulo="Indicaciones" valor={hospedaje.indicaciones} texto />
+                    <DatoLista titulo="Observaciones" valor={hospedaje.observaciones} texto />
+                  </ListaDatos>
+                </Bloque>
+
+                <Bloque icono={Phone} titulo="Contacto y logística">
+                  <ListaDatos>
+                    <DatoLista
+                      titulo="Contacto de emergencia"
+                      valor={
+                        [
+                          hospedaje.contactoEmergenciaNombre,
+                          hospedaje.contactoEmergenciaTelefono,
+                        ]
+                          .filter(Boolean)
+                          .join(" · ") || null
+                      }
+                      texto
+                    />
+                    <DatoLista
+                      titulo="Autorizados a retirar"
+                      valor={hospedaje.autorizaRetiro}
+                      texto
+                    />
+                    <DatoLista titulo="Pertenencias" valor={hospedaje.pertenencias} texto />
+                  </ListaDatos>
+                </Bloque>
+              </Grid>
+            </Tabs.Content>
+
+            <Tabs.Content value="bitacora" pt="4">
+              <Bitacora
+                hospedajeId={hospedaje.id}
+                cuidados={hospedaje.cuidados}
+                activo={esActivo}
               />
-              <Texto titulo="Autorizados a retirar" valor={hospedaje.autorizaRetiro} />
-              <Texto titulo="Pertenencias" valor={hospedaje.pertenencias} />
-            </Seccion>
-          </Grid>
-
-          <Bitacora
-            hospedajeId={hospedaje.id}
-            cuidados={hospedaje.cuidados}
-            activo={esActivo}
-          />
+            </Tabs.Content>
+          </Tabs.Root>
         </Stack>
       </DialogBody>
 
@@ -459,10 +570,7 @@ function Contenido({
                 : "Marcar internado"}
             </Button>
 
-            <Button
-              colorPalette="brand"
-              onClick={() => setAltaAbierta(true)}
-            >
+            <Button colorPalette="brand" onClick={() => setAltaAbierta(true)}>
               <LogOut size={15} /> Dar alta
             </Button>
           </>
@@ -511,10 +619,7 @@ function Contenido({
               las indicaciones.
             </Text>
             <Flex justify="flex-end" gap="2">
-              <Button
-                variant="ghost"
-                onClick={() => setCancelarAbierta(false)}
-              >
+              <Button variant="ghost" onClick={() => setCancelarAbierta(false)}>
                 Volver
               </Button>
               <Button
@@ -534,6 +639,64 @@ function Contenido({
         onCerrar={() => setFotoAmpliada(null)}
       />
     </>
+  );
+}
+
+/** Indicador clave: una `Card` con un `Stat` y, si hace falta, algo debajo. */
+function Indicador({
+  icono: Icono,
+  etiqueta,
+  valor,
+  ayuda,
+  alerta = false,
+  children,
+}: {
+  icono: LucideIcon;
+  etiqueta: string;
+  valor: string;
+  ayuda?: string;
+  alerta?: boolean;
+  children?: ReactNode;
+}) {
+  return (
+    <Card.Root
+      variant="outline"
+      size="sm"
+      bg="surface"
+      borderColor={alerta ? "warning.emphasized" : "ink.200"}
+    >
+      <Card.Body>
+        <Stat.Root gap="0.5">
+          <Stat.Label
+            display="flex"
+            alignItems="center"
+            gap="1.5"
+            fontSize="xs"
+            color="ink.500"
+          >
+            <Icono size={13} /> {etiqueta}
+          </Stat.Label>
+          <Stat.ValueText
+            fontSize="lg"
+            fontWeight="bold"
+            color="ink.900"
+            fontVariantNumeric="tabular-nums"
+          >
+            {valor}
+          </Stat.ValueText>
+          {ayuda && (
+            <Stat.HelpText
+              fontSize="xs"
+              color={alerta ? "warning.fg" : "ink.500"}
+              fontWeight={alerta ? "medium" : "normal"}
+            >
+              {ayuda}
+            </Stat.HelpText>
+          )}
+        </Stat.Root>
+        {children}
+      </Card.Body>
+    </Card.Root>
   );
 }
 
@@ -561,14 +724,11 @@ function CardPaciente({
       .join(" · ") || "Sin datos";
 
   return (
-    <Flex
+    <Card.Root
+      variant="outline"
       bg="surface"
-      borderWidth="1px"
-      borderColor="ink.200"
-      borderRadius="xl"
       overflow="hidden"
-      align="stretch"
-      wrap={{ base: "wrap", sm: "nowrap" }}
+      flexDirection={{ base: "column", sm: "row" }}
     >
       <Box
         w={{ base: "full", sm: "9.5rem" }}
@@ -643,8 +803,8 @@ function CardPaciente({
         )}
       </Box>
 
-      <Box p={{ base: "4", sm: "5" }} minW={0} flex="1">
-        <Text
+      <Card.Body p={{ base: "4", sm: "5" }} minW={0} flex="1" justifyContent="center">
+        <Card.Title
           fontWeight="bold"
           color="ink.900"
           fontSize="lg"
@@ -652,7 +812,7 @@ function CardPaciente({
           truncate
         >
           {paciente.nombre}
-        </Text>
+        </Card.Title>
         <Text fontSize="sm" color="ink.600" mt="0.5">
           {descripcion}
         </Text>
@@ -674,8 +834,8 @@ function CardPaciente({
             )}
           </Flex>
         )}
-      </Box>
-    </Flex>
+      </Card.Body>
+    </Card.Root>
   );
 }
 
@@ -803,6 +963,28 @@ function AltaDialog({
   );
 }
 
+/* ───────────────────────────────── Bitácora ───────────────────────────────── */
+
+type CampoNumerico =
+  | "pesoKg"
+  | "temperatura"
+  | "frecuenciaCardiaca"
+  | "frecuenciaRespiratoria";
+
+/** Último control que midió ese signo (la lista no se asume ordenada). */
+function ultimoRegistro(
+  cuidados: HospedajeCuidado[],
+  campo: CampoNumerico,
+): HospedajeCuidado | null {
+  return (
+    [...cuidados]
+      .filter((cuidado) => cuidado[campo] != null)
+      .sort(
+        (a, b) => new Date(b.fecha).getTime() - new Date(a.fecha).getTime(),
+      )[0] ?? null
+  );
+}
+
 function Bitacora({
   hospedajeId,
   cuidados,
@@ -825,6 +1007,38 @@ function Bitacora({
   const [error, setError] = useState("");
 
   const puedeRegistrar = activo && puede("hospedaje.cuidados");
+
+  const ordenados = [...cuidados].sort(
+    (a, b) => new Date(b.fecha).getTime() - new Date(a.fecha).getTime(),
+  );
+  const ultimos = [
+    {
+      campo: "pesoKg" as const,
+      etiqueta: "Último peso",
+      unidad: "kg",
+      icono: Activity,
+    },
+    {
+      campo: "temperatura" as const,
+      etiqueta: "Última temperatura",
+      unidad: "°C",
+      icono: Thermometer,
+    },
+    {
+      campo: "frecuenciaCardiaca" as const,
+      etiqueta: "Frec. cardíaca",
+      unidad: "lpm",
+      icono: Activity,
+    },
+    {
+      campo: "frecuenciaRespiratoria" as const,
+      etiqueta: "Frec. respiratoria",
+      unidad: "rpm",
+      icono: Activity,
+    },
+  ]
+    .map((item) => ({ ...item, registro: ultimoRegistro(cuidados, item.campo) }))
+    .filter((item) => item.registro !== null);
 
   function numeroOpcional(valor: string) {
     const numero = Number(valor.replace(",", "."));
@@ -874,171 +1088,213 @@ function Bitacora({
   }
 
   return (
-    <Seccion
-      icono={Activity}
-      titulo="Bitácora de cuidados"
-      acciones={
-        puedeRegistrar ? (
-          <Button
-            size="xs"
-            variant="outline"
-            colorPalette="brand"
-            onClick={() => setAbierta((valor) => !valor)}
-          >
-            <Plus size={14} /> Registrar control
-          </Button>
-        ) : null
-      }
-    >
-      {puedeRegistrar && abierta && (
-        <chakra.form
-          onSubmit={enviar}
-          p="3.5"
-          mb="4"
-          borderWidth="1px"
-          borderColor="brand.emphasized"
-          borderRadius="lg"
-          bg="brand.subtle"
+    <Stack gap="4">
+      {ultimos.length > 0 && (
+        <Grid
+          templateColumns={{
+            base: "repeat(2, minmax(0, 1fr))",
+            md: `repeat(${Math.min(ultimos.length, 4)}, minmax(0, 1fr))`,
+          }}
+          gap="3"
         >
-          <Stack gap="3">
-            {error && (
-              <Alert status="error" title="No se pudo registrar">
-                {error}
-              </Alert>
-            )}
-
-            <Grid
-              templateColumns={{
-                base: "1fr",
-                md: "repeat(3, minmax(0, 1fr))",
-              }}
-              gap="3"
-            >
-              <Campo id="cuidado-tipo" etiqueta="Tipo">
-                <NativeSelect.Root>
-                  <NativeSelect.Field
-                    id="cuidado-tipo"
-                    value={tipo}
-                    onChange={(evento) =>
-                      setTipo(evento.target.value as TipoCuidadoHospedaje)
-                    }
-                  >
-                    {TIPOS_CUIDADO.map((item) => (
-                      <option key={item.valor} value={item.valor}>
-                        {item.etiqueta}
-                      </option>
-                    ))}
-                  </NativeSelect.Field>
-                  <NativeSelect.Indicator />
-                </NativeSelect.Root>
-              </Campo>
-              <Campo id="cuidado-peso" etiqueta="Peso (kg)">
-                <Input
-                  id="cuidado-peso"
-                  type="number"
-                  inputMode="decimal"
-                  step="0.001"
-                  min="0"
-                  value={peso}
-                  onChange={(evento) => setPeso(evento.target.value)}
-                />
-              </Campo>
-              <Campo id="cuidado-temperatura" etiqueta="Temperatura (°C)">
-                <Input
-                  id="cuidado-temperatura"
-                  type="number"
-                  inputMode="decimal"
-                  step="0.01"
-                  min="0"
-                  value={temperatura}
-                  onChange={(evento) => setTemperatura(evento.target.value)}
-                />
-              </Campo>
-              <Campo id="cuidado-fc" etiqueta="Frec. cardíaca">
-                <Input
-                  id="cuidado-fc"
-                  type="number"
-                  inputMode="numeric"
-                  min="0"
-                  value={frecuenciaCardiaca}
-                  onChange={(evento) =>
-                    setFrecuenciaCardiaca(evento.target.value)
-                  }
-                />
-              </Campo>
-              <Campo id="cuidado-fr" etiqueta="Frec. respiratoria">
-                <Input
-                  id="cuidado-fr"
-                  type="number"
-                  inputMode="numeric"
-                  min="0"
-                  value={frecuenciaRespiratoria}
-                  onChange={(evento) =>
-                    setFrecuenciaRespiratoria(evento.target.value)
-                  }
-                />
-              </Campo>
-              <Campo id="cuidado-animo" etiqueta="Estado de ánimo">
-                <Input
-                  id="cuidado-animo"
-                  value={estadoAnimo}
-                  onChange={(evento) => setEstadoAnimo(evento.target.value)}
-                  placeholder="Ej.: tranquilo, decaído"
-                  maxLength={40}
-                />
-              </Campo>
-            </Grid>
-
-            <Campo id="cuidado-descripcion" etiqueta="Observación">
-              <Textarea
-                id="cuidado-descripcion"
-                value={descripcion}
-                onChange={(evento) => setDescripcion(evento.target.value)}
-                placeholder="Qué se controló, qué comió, qué medicación se aplicó."
-                rows={2}
-                maxLength={10000}
-              />
-            </Campo>
-
-            <Flex justify="flex-end" gap="2">
-              <Button
-                size="sm"
-                variant="ghost"
-                type="button"
-                onClick={() => setAbierta(false)}
-              >
-                Cancelar
-              </Button>
-              <Button
-                size="sm"
-                colorPalette="brand"
-                type="submit"
-                loading={registrar.isPending}
-              >
-                Guardar control
-              </Button>
-            </Flex>
-          </Stack>
-        </chakra.form>
-      )}
-
-      {cuidados.length === 0 ? (
-        <Text fontSize="sm" color="ink.500">
-          Todavía no hay controles registrados. La bitácora queda disponible
-          mientras la estadía esté activa.
-        </Text>
-      ) : (
-        <Stack gap="3">
-          {cuidados.map((cuidado) => (
-            <CuidadoItem key={cuidado.id} cuidado={cuidado} />
+          {ultimos.map(({ campo, etiqueta, unidad, icono, registro }) => (
+            <Indicador
+              key={campo}
+              icono={icono}
+              etiqueta={etiqueta}
+              valor={`${registro![campo]} ${unidad}`}
+              ayuda={fechaHora(registro!.fecha)}
+            />
           ))}
-        </Stack>
+        </Grid>
       )}
-    </Seccion>
+
+      <Bloque
+        icono={Activity}
+        titulo="Bitácora de cuidados"
+        acciones={
+          puedeRegistrar ? (
+            <Button
+              size="xs"
+              variant="outline"
+              colorPalette="brand"
+              onClick={() => setAbierta((valor) => !valor)}
+            >
+              <Plus size={14} /> Registrar control
+            </Button>
+          ) : null
+        }
+      >
+        {puedeRegistrar && abierta && (
+          <Card.Root
+            asChild
+            variant="subtle"
+            bg="brand.subtle"
+            borderWidth="1px"
+            borderColor="brand.emphasized"
+            mb="4"
+          >
+            <form onSubmit={enviar}>
+              <Card.Body p="3.5">
+                <Stack gap="3">
+                  {error && (
+                    <Alert status="error" title="No se pudo registrar">
+                      {error}
+                    </Alert>
+                  )}
+
+                  <Grid
+                    templateColumns={{
+                      base: "1fr",
+                      md: "repeat(3, minmax(0, 1fr))",
+                    }}
+                    gap="3"
+                  >
+                    <Campo id="cuidado-tipo" etiqueta="Tipo">
+                      <NativeSelect.Root>
+                        <NativeSelect.Field
+                          id="cuidado-tipo"
+                          value={tipo}
+                          onChange={(evento) =>
+                            setTipo(evento.target.value as TipoCuidadoHospedaje)
+                          }
+                        >
+                          {TIPOS_CUIDADO.map((item) => (
+                            <option key={item.valor} value={item.valor}>
+                              {item.etiqueta}
+                            </option>
+                          ))}
+                        </NativeSelect.Field>
+                        <NativeSelect.Indicator />
+                      </NativeSelect.Root>
+                    </Campo>
+                    <Campo id="cuidado-peso" etiqueta="Peso (kg)">
+                      <Input
+                        id="cuidado-peso"
+                        type="number"
+                        inputMode="decimal"
+                        step="0.001"
+                        min="0"
+                        value={peso}
+                        onChange={(evento) => setPeso(evento.target.value)}
+                      />
+                    </Campo>
+                    <Campo id="cuidado-temperatura" etiqueta="Temperatura (°C)">
+                      <Input
+                        id="cuidado-temperatura"
+                        type="number"
+                        inputMode="decimal"
+                        step="0.01"
+                        min="0"
+                        value={temperatura}
+                        onChange={(evento) => setTemperatura(evento.target.value)}
+                      />
+                    </Campo>
+                    <Campo id="cuidado-fc" etiqueta="Frec. cardíaca">
+                      <Input
+                        id="cuidado-fc"
+                        type="number"
+                        inputMode="numeric"
+                        min="0"
+                        value={frecuenciaCardiaca}
+                        onChange={(evento) =>
+                          setFrecuenciaCardiaca(evento.target.value)
+                        }
+                      />
+                    </Campo>
+                    <Campo id="cuidado-fr" etiqueta="Frec. respiratoria">
+                      <Input
+                        id="cuidado-fr"
+                        type="number"
+                        inputMode="numeric"
+                        min="0"
+                        value={frecuenciaRespiratoria}
+                        onChange={(evento) =>
+                          setFrecuenciaRespiratoria(evento.target.value)
+                        }
+                      />
+                    </Campo>
+                    <Campo id="cuidado-animo" etiqueta="Estado de ánimo">
+                      <Input
+                        id="cuidado-animo"
+                        value={estadoAnimo}
+                        onChange={(evento) => setEstadoAnimo(evento.target.value)}
+                        placeholder="Ej.: tranquilo, decaído"
+                        maxLength={40}
+                      />
+                    </Campo>
+                  </Grid>
+
+                  <Campo id="cuidado-descripcion" etiqueta="Observación">
+                    <Textarea
+                      id="cuidado-descripcion"
+                      value={descripcion}
+                      onChange={(evento) => setDescripcion(evento.target.value)}
+                      placeholder="Qué se controló, qué comió, qué medicación se aplicó."
+                      rows={2}
+                      maxLength={10000}
+                    />
+                  </Campo>
+
+                  <Flex justify="flex-end" gap="2">
+                    <Button
+                      size="sm"
+                      variant="ghost"
+                      type="button"
+                      onClick={() => setAbierta(false)}
+                    >
+                      Cancelar
+                    </Button>
+                    <Button
+                      size="sm"
+                      colorPalette="brand"
+                      type="submit"
+                      loading={registrar.isPending}
+                    >
+                      Guardar control
+                    </Button>
+                  </Flex>
+                </Stack>
+              </Card.Body>
+            </form>
+          </Card.Root>
+        )}
+
+        {ordenados.length === 0 ? (
+          <Text fontSize="sm" color="ink.500">
+            Todavía no hay controles registrados. La bitácora queda disponible
+            mientras la estadía esté activa.
+          </Text>
+        ) : (
+          <Box>
+            {ordenados.map((cuidado, indice) => (
+              <CuidadoItem
+                key={cuidado.id}
+                cuidado={cuidado}
+                ultimo={indice === ordenados.length - 1}
+              />
+            ))}
+          </Box>
+        )}
+      </Bloque>
+    </Stack>
   );
 }
 
-function CuidadoItem({ cuidado }: { cuidado: HospedajeCuidado }) {
+const TONO_CUIDADO: Record<string, "warning" | "info" | "brand"> = {
+  alimentacion: "warning",
+  medicacion: "info",
+  control: "brand",
+};
+
+/** Un registro de la bitácora, colgado de una línea de tiempo vertical. */
+function CuidadoItem({
+  cuidado,
+  ultimo,
+}: {
+  cuidado: HospedajeCuidado;
+  ultimo: boolean;
+}) {
   const Icono =
     cuidado.tipo === "alimentacion"
       ? Utensils
@@ -1047,22 +1303,26 @@ function CuidadoItem({ cuidado }: { cuidado: HospedajeCuidado }) {
         : cuidado.tipo === "control"
           ? Activity
           : ClipboardList;
+  const tono = TONO_CUIDADO[cuidado.tipo];
 
   return (
-    <Flex gap="3" align="flex-start">
-      <Flex
-        align="center"
-        justify="center"
-        w="8"
-        h="8"
-        flexShrink={0}
-        borderRadius="full"
-        bg="brand.subtle"
-        color="brand.fg"
-      >
-        <Icono size={15} />
+    <Flex gap="3" align="stretch">
+      <Flex direction="column" align="center" flexShrink={0}>
+        <Flex
+          align="center"
+          justify="center"
+          w="8"
+          h="8"
+          borderRadius="full"
+          bg={tono ? `${tono}.subtle` : "ink.100"}
+          color={tono ? `${tono}.fg` : "ink.600"}
+        >
+          <Icono size={15} />
+        </Flex>
+        {!ultimo && <Box flex="1" w="2px" bg="ink.100" my="1" />}
       </Flex>
-      <Box flex="1" minW={0}>
+
+      <Box flex="1" minW={0} pb={ultimo ? "0" : "4"}>
         <Flex align="center" gap="2" wrap="wrap">
           <Text fontSize="sm" fontWeight="semibold" color="ink.900">
             {etiquetaTipoCuidado(cuidado.tipo)}
@@ -1077,21 +1337,9 @@ function CuidadoItem({ cuidado }: { cuidado: HospedajeCuidado }) {
 
         <Flex gap="1.5" wrap="wrap" mt="1">
           <Signo etiqueta="Peso" valor={cuidado.pesoKg} unidad="kg" />
-          <Signo
-            etiqueta="Temp."
-            valor={cuidado.temperatura}
-            unidad="°C"
-          />
-          <Signo
-            etiqueta="FC"
-            valor={cuidado.frecuenciaCardiaca}
-            unidad="lpm"
-          />
-          <Signo
-            etiqueta="FR"
-            valor={cuidado.frecuenciaRespiratoria}
-            unidad="rpm"
-          />
+          <Signo etiqueta="Temp." valor={cuidado.temperatura} unidad="°C" />
+          <Signo etiqueta="FC" valor={cuidado.frecuenciaCardiaca} unidad="lpm" />
+          <Signo etiqueta="FR" valor={cuidado.frecuenciaRespiratoria} unidad="rpm" />
           {cuidado.estadoAnimo && (
             <Badge size="sm" variant="subtle" colorPalette="gray">
               {cuidado.estadoAnimo}
@@ -1126,107 +1374,110 @@ function Signo({
   );
 }
 
-function Seccion({
+/* ───────────────────────────── Piezas de presentación ───────────────────────────── */
+
+/** Bloque de contenido: `Card` con un encabezado de icono, título y acciones. */
+function Bloque({
   icono: Icono,
   titulo,
   acciones,
   children,
 }: {
-  icono: typeof Activity;
+  icono: LucideIcon;
   titulo: string;
   acciones?: ReactNode;
   children: ReactNode;
 }) {
   return (
-    <Box
-      bg="surface"
-      borderWidth="1px"
-      borderColor="ink.200"
-      borderRadius="xl"
-      p={{ base: "4", md: "5" }}
-    >
-      <Flex align="center" gap="2.5" mb="3.5" wrap="wrap">
-        <Flex
-          align="center"
-          justify="center"
-          w="8"
-          h="8"
-          borderRadius="lg"
-          bg="brand.subtle"
-          color="brand.fg"
-        >
-          <Icono size={16} />
+    <Card.Root variant="outline" bg="surface">
+      <Card.Header pb="0">
+        <Flex align="center" gap="2.5" wrap="wrap">
+          <Flex
+            align="center"
+            justify="center"
+            w="8"
+            h="8"
+            borderRadius="lg"
+            bg="brand.subtle"
+            color="brand.fg"
+          >
+            <Icono size={16} />
+          </Flex>
+          <Card.Title fontSize="sm" fontWeight="semibold" color="ink.900" flex="1">
+            {titulo}
+          </Card.Title>
+          {acciones}
         </Flex>
-        <Text fontSize="sm" fontWeight="semibold" color="ink.900" flex="1">
-          {titulo}
-        </Text>
-        {acciones}
-      </Flex>
-      {children}
-    </Box>
+      </Card.Header>
+      <Card.Body pt="4">{children}</Card.Body>
+    </Card.Root>
   );
 }
 
-function Dato({
+/** Lista de datos (`DataList`): etiqueta arriba, valor abajo. */
+function ListaDatos({
+  columnas = false,
+  children,
+}: {
+  columnas?: boolean;
+  children: ReactNode;
+}) {
+  return (
+    <DataList.Root
+      orientation="vertical"
+      gap="4"
+      display={columnas ? "grid" : "flex"}
+      gridTemplateColumns={
+        columnas
+          ? {
+              base: "1fr",
+              sm: "repeat(2, minmax(0, 1fr))",
+              lg: "repeat(3, minmax(0, 1fr))",
+            }
+          : undefined
+      }
+    >
+      {children}
+    </DataList.Root>
+  );
+}
+
+function DatoLista({
   icono: Icono,
   titulo,
   valor,
+  texto = false,
+  ancho = false,
 }: {
-  icono: typeof Activity;
+  icono?: LucideIcon;
   titulo: string;
-  valor: string | null;
+  valor: string | null | undefined;
+  /** Texto largo: respeta saltos de línea y muestra "Sin registrar" si falta. */
+  texto?: boolean;
+  ancho?: boolean;
 }) {
   return (
-    <Flex
-      align="flex-start"
-      gap="2.5"
-      p="3"
-      bg="surface"
-      borderWidth="1px"
-      borderColor="ink.200"
-      borderRadius="lg"
-      minW={0}
-    >
-      <Flex
-        align="center"
-        justify="center"
-        w="8"
-        h="8"
-        flexShrink={0}
-        borderRadius="lg"
-        bg="ink.50"
+    <DataList.Item gridColumn={ancho ? "1 / -1" : undefined} minW={0}>
+      <DataList.ItemLabel
+        display="flex"
+        alignItems="center"
+        gap="1.5"
+        fontSize="xs"
         color="ink.500"
       >
-        <Icono size={15} />
-      </Flex>
-      <Box minW={0}>
-        <Text fontSize="2xs" color="ink.500" textTransform="uppercase" letterSpacing="0.04em">
-          {titulo}
-        </Text>
-        <Text fontSize="sm" fontWeight="medium" color="ink.900" wordBreak="break-word">
-          {valor || "Sin datos"}
-        </Text>
-      </Box>
-    </Flex>
-  );
-}
-
-function Texto({
-  titulo,
-  valor,
-}: {
-  titulo: string;
-  valor: string | null;
-}) {
-  return (
-    <Box mb="3">
-      <Text fontSize="xs" fontWeight="medium" color="ink.500">
+        {Icono && <Icono size={13} />}
         {titulo}
-      </Text>
-      <Text fontSize="sm" color="ink.800" whiteSpace="pre-wrap">
-        {valor || "Sin registrar"}
-      </Text>
-    </Box>
+      </DataList.ItemLabel>
+      <DataList.ItemValue
+        fontSize="sm"
+        fontWeight={texto ? "normal" : "medium"}
+        color={valor ? "ink.900" : "ink.400"}
+        whiteSpace={texto ? "pre-wrap" : undefined}
+        wordBreak="break-word"
+      >
+        {valor || (texto ? "Sin registrar" : "Sin datos")}
+      </DataList.ItemValue>
+    </DataList.Item>
   );
 }
 
@@ -1254,9 +1505,7 @@ function signosIngreso(hospedaje: {
   temperaturaIngreso: string | number | null;
 }) {
   const partes = [
-    hospedaje.pesoIngresoKg != null
-      ? `${hospedaje.pesoIngresoKg} kg`
-      : null,
+    hospedaje.pesoIngresoKg != null ? `${hospedaje.pesoIngresoKg} kg` : null,
     hospedaje.temperaturaIngreso != null
       ? `${hospedaje.temperaturaIngreso} °C`
       : null,
