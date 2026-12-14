@@ -22,7 +22,6 @@ import {
   Activity,
   BedDouble,
   CalendarDays,
-  CheckCircle2,
   ClipboardList,
   DoorOpen,
   LogOut,
