@@ -42,6 +42,8 @@ export interface VeterinariaSolicitud {
   trialFin: string | null;
   activa: boolean;
   suspendidaMotivo: string | null;
+  /** Cupo de usuarios activos que permite el plan. */
+  maxUsuarios: number;
 }
 
 export interface UsuarioSolicitud {
@@ -79,6 +81,8 @@ export interface ActivarSolicitudPayload {
   id: number;
   meses: number;
   plan?: PlanVeterinaria;
+  /** Usuarios incluidos en la activación. El plan base trae 5. */
+  maxUsuarios?: number;
 }
 
 export interface RespuestaActivacion {
@@ -86,6 +90,7 @@ export interface RespuestaActivacion {
   plan: string;
   iniciaEn: string;
   planVenceEn: string;
+  maxUsuarios: number;
   solicitudId: number;
 }
 
@@ -161,10 +166,11 @@ export function useActivarSolicitud() {
   const queryClient = useQueryClient();
 
   return useMutation({
-    mutationFn: ({ id, meses, plan }: ActivarSolicitudPayload) =>
+    mutationFn: ({ id, meses, plan, maxUsuarios }: ActivarSolicitudPayload) =>
       http.post<RespuestaActivacion>(`/admin/solicitudes/${id}/activar`, {
         meses,
         plan,
+        maxUsuarios,
       }),
     onSuccess: () => {
       void queryClient.invalidateQueries({
@@ -340,6 +346,46 @@ export function useActualizarTrialVeterinaria() {
       });
       // El vencimiento del trial se muestra en la sesión del cliente.
       void queryClient.invalidateQueries({ queryKey: ["auth"] });
+    },
+  });
+}
+
+export interface ActualizarUsuariosVeterinariaPayload {
+  veterinariaId: number;
+  maxUsuarios: number;
+}
+
+export interface RespuestaCupoVeterinaria {
+  mensaje: string;
+  maxUsuarios: number;
+  usuariosActivos: number;
+}
+
+/**
+ * Ajusta el cupo de usuarios activos de una veterinaria.
+ *
+ * El plan base incluye 5; el SuperAdmin sube el número cuando el cliente paga
+ * un usuario adicional. El backend rechaza dejarlo por debajo de los activos.
+ */
+export function useActualizarUsuariosVeterinaria() {
+  const queryClient = useQueryClient();
+
+  return useMutation({
+    mutationFn: ({
+      veterinariaId,
+      maxUsuarios,
+    }: ActualizarUsuariosVeterinariaPayload) =>
+      http.patch<RespuestaCupoVeterinaria>(
+        `/admin/veterinarias/${veterinariaId}/usuarios`,
+        { maxUsuarios },
+      ),
+    onSuccess: () => {
+      void queryClient.invalidateQueries({
+        queryKey: ["admin", "solicitudes"],
+      });
+      void queryClient.invalidateQueries({
+        queryKey: ["admin", "veterinarias"],
+      });
     },
   });
 }

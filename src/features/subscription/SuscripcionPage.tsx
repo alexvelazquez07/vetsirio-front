@@ -416,7 +416,7 @@ function Contenido({
           <TarjetaPlan
             modalidad="mensual"
             precio={precioMensual}
-            descripcion="Pagás mes a mes y das de baja cuando quieras."
+            descripcion="Incluye 5 usuarios. Pagás mes a mes y das de baja cuando quieras. Si necesitás más integrantes, contactá al soporte."
             deshabilitado={!puedeSolicitarMensual}
             textoBoton={textoMensual}
             solicitudPendiente={Boolean(solicitudPendiente)}

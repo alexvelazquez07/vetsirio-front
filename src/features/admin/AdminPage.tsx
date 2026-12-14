@@ -26,6 +26,7 @@ import {
   ShieldOff,
   Timer,
   TriangleAlert,
+  Users,
 } from "lucide-react";
 import { useCallback, useMemo, useState } from "react";
 
@@ -52,6 +53,7 @@ import {
   useActualizarSuscripcion,
   useActualizarTrialGlobal,
   useActualizarTrialVeterinaria,
+  useActualizarUsuariosVeterinaria,
   useConfigAdmin,
   useReactivarVeterinaria,
   useSolicitudes,
@@ -69,6 +71,9 @@ import { useResumenSugerencias } from "./admin-sugerencias.service";
 import { AlertaSugerencias, SugerenciasAdmin } from "./SugerenciasAdmin";
 
 type Vista = "solicitudes" | "configuracion" | "prueba" | "sugerencias";
+
+/** Usuarios activos que incluye el plan único. */
+const USUARIOS_PLAN_PAGO = 5;
 
 const ESTADO_META: Record<
   EstadoSolicitud,
@@ -170,6 +175,7 @@ export function AdminPage() {
   // ── Activación manual ───────────────────────────────────────────────────
   const [seleccionada, setSeleccionada] = useState<SolicitudAdmin | null>(null);
   const [meses, setMeses] = useState(1);
+  const [usuarios, setUsuarios] = useState(USUARIOS_PLAN_PAGO);
   const [errorActivacion, setErrorActivacion] = useState<string | null>(null);
 
   // ── Edición de la solicitud ─────────────────────────────────────────────
@@ -183,6 +189,11 @@ export function AdminPage() {
     setSeleccionada(solicitud);
     // El plan anual se activa con 12 meses de una; el mensual, con 1.
     setMeses(MODALIDAD_META[solicitud.modalidad].meses);
+    // Si la veterinaria ya tenía un cupo mayor (usuarios adicionales), se
+    // conserva: bajarlo dejaría afuera a gente que está trabajando.
+    setUsuarios(
+      Math.max(USUARIOS_PLAN_PAGO, solicitud.veterinaria.maxUsuarios),
+    );
     setErrorActivacion(null);
     activar.reset();
   };
@@ -210,12 +221,14 @@ export function AdminPage() {
   };
 
   const mesesValidos = Number.isInteger(meses) && meses >= 1 && meses <= 12;
+  const usuariosValidos =
+    Number.isInteger(usuarios) && usuarios >= 1 && usuarios <= 50;
 
   const confirmarActivacion = () => {
-    if (!seleccionada || !mesesValidos) return;
+    if (!seleccionada || !mesesValidos || !usuariosValidos) return;
 
     activar.mutate(
-      { id: seleccionada.id, meses },
+      { id: seleccionada.id, meses, maxUsuarios: usuarios },
       {
         onSuccess: (respuesta) => {
           toaster.success({
@@ -601,7 +614,7 @@ export function AdminPage() {
         textoConfirmar="Activar plan"
         guardando={activar.isPending}
         bloquearCierre={activar.isPending}
-        confirmarDeshabilitado={!mesesValidos}
+        confirmarDeshabilitado={!mesesValidos || !usuariosValidos}
         onConfirmar={confirmarActivacion}
       >
         {seleccionada && (
@@ -664,6 +677,32 @@ export function AdminPage() {
               )}
             </Field.Root>
 
+            <Field.Root required invalid={!usuariosValidos}>
+              <Field.Label fontSize="sm" fontWeight="medium" color="ink.800">
+                Usuarios incluidos
+                <Field.RequiredIndicator />
+              </Field.Label>
+              <Input
+                type="number"
+                min={1}
+                max={50}
+                step={1}
+                value={usuarios}
+                onChange={(evento) => setUsuarios(Number(evento.target.value))}
+                inputMode="numeric"
+              />
+              <Field.HelperText fontSize="xs" color="ink.500">
+                El plan base incluye {USUARIOS_PLAN_PAGO}. Si el cliente pagó
+                usuarios adicionales, subí el cupo acá. No puede quedar por
+                debajo de los usuarios activos.
+              </Field.HelperText>
+              {!usuariosValidos && (
+                <Field.ErrorText fontSize="xs" mt="0.5">
+                  Ingresá un número entero entre 1 y 50.
+                </Field.ErrorText>
+              )}
+            </Field.Root>
+
             {errorActivacion && (
               <Alert status="error" title="No pudimos activar el plan">
                 {errorActivacion}
@@ -691,6 +730,11 @@ export function AdminPage() {
             <ResumenSolicitud solicitud={editando} />
 
             <TrialVeterinaria
+              veterinaria={editando.veterinaria}
+              onHecho={cerrarEdicion}
+            />
+
+            <UsuariosVeterinaria
               veterinaria={editando.veterinaria}
               onHecho={cerrarEdicion}
             />
@@ -995,6 +1039,111 @@ function TrialVeterinaria({
 
       {error && (
         <Alert status="error" title="No pudimos cambiar el período" mt="3">
+          {error}
+        </Alert>
+      )}
+    </Box>
+  );
+}
+
+/**
+ * Cupo de usuarios del plan.
+ *
+ * El plan base incluye 5. El SuperAdmin sube el número cuando el cliente paga
+ * un usuario adicional. Se aplica al instante, igual que el período de prueba.
+ */
+function UsuariosVeterinaria({
+  veterinaria,
+  onHecho,
+}: {
+  veterinaria: SolicitudAdmin["veterinaria"];
+  onHecho: () => void;
+}) {
+  const guardar = useActualizarUsuariosVeterinaria();
+  const [cupo, setCupo] = useState(veterinaria.maxUsuarios);
+  const [error, setError] = useState<string | null>(null);
+
+  const valido = Number.isInteger(cupo) && cupo >= 1 && cupo <= 50;
+  const hayCambio = cupo !== veterinaria.maxUsuarios;
+
+  const confirmar = () => {
+    if (!valido || !hayCambio) return;
+
+    guardar.mutate(
+      { veterinariaId: veterinaria.id, maxUsuarios: cupo },
+      {
+        onSuccess: ({ mensaje }) => {
+          toaster.success({
+            title: "Cupo de usuarios actualizado",
+            description: mensaje,
+          });
+          onHecho();
+        },
+        onError: (errorGuardado) => setError(mensajeDeError(errorGuardado)),
+      },
+    );
+  };
+
+  return (
+    <Box borderWidth="1px" borderColor="ink.200" borderRadius="md" p="4">
+      <Flex align="center" justify="space-between" gap="3">
+        <Box minW="0">
+          <Flex align="center" gap="2">
+            <Users size={16} color="var(--chakra-colors-brand-600)" />
+            <Text fontWeight="semibold" color="ink.900" fontSize="sm">
+              Usuarios incluidos
+            </Text>
+          </Flex>
+          <Text fontSize="xs" color="ink.500" mt="0.5">
+            Cupo de usuarios activos. El plan base incluye{" "}
+            {USUARIOS_PLAN_PAGO}.
+          </Text>
+        </Box>
+        <Badge colorPalette="blue" variant="subtle" size="sm" flexShrink={0}>
+          {veterinaria.maxUsuarios} usuarios
+        </Badge>
+      </Flex>
+
+      <Stack gap="3" mt="3">
+        <Field.Root invalid={!valido}>
+          <Field.Label fontSize="sm" fontWeight="medium" color="ink.800">
+            Nuevo cupo
+          </Field.Label>
+          <Input
+            type="number"
+            min={1}
+            max={50}
+            step={1}
+            value={cupo}
+            onChange={(evento) => setCupo(Number(evento.target.value))}
+            inputMode="numeric"
+          />
+          <Field.HelperText fontSize="xs" color="ink.500">
+            Subilo cuando el cliente pague un usuario adicional. No puede quedar
+            por debajo de los usuarios activos.
+          </Field.HelperText>
+          {!valido && (
+            <Field.ErrorText fontSize="xs" mt="0.5">
+              Ingresá un número entero entre 1 y 50.
+            </Field.ErrorText>
+          )}
+        </Field.Root>
+
+        <Button
+          colorPalette="brand"
+          variant="subtle"
+          size="sm"
+          alignSelf="flex-start"
+          onClick={confirmar}
+          loading={guardar.isPending}
+          disabled={!valido || !hayCambio}
+        >
+          <Save size={14} /> Guardar cupo
+        </Button>
+      </Stack>
+
+      {error && (
+        <Alert status="error" title="No pudimos cambiar el cupo" mt="3">
           {error}
         </Alert>
       )}
