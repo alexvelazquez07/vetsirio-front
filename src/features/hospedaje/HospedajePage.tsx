@@ -2,11 +2,15 @@ import {
   Badge,
   Box,
   Button,
+  Card,
   Flex,
   Grid,
   IconButton,
   Input,
   NativeSelect,
+  Progress,
+  Stat,
+  Tabs,
   Text,
 } from "@chakra-ui/react";
 import type { ColumnDef } from "@tanstack/react-table";
@@ -16,13 +20,15 @@ import {
   BedDouble,
   CheckCircle2,
   Eye,
+  MapPin,
   Pencil,
   Plus,
   Search,
   Stethoscope,
   Wallet,
 } from "lucide-react";
-import { useMemo, useState } from "react";
+import type { LucideIcon } from "lucide-react";
+import { useMemo, useState, type KeyboardEvent } from "react";
 
 import { DataTable } from "@/components/data/DataTable";
 import { Paginacion, useBusquedaDiferida } from "@/components/data/Paginacion";
@@ -78,6 +84,32 @@ function rangoPeriodo(periodo: Periodo): { desde?: string; hasta?: string } {
   }
 
   return { desde: desde.toISOString(), hasta };
+}
+
+const MS_DIA = 86_400_000;
+
+/**
+ * Avance de la estadía respecto del alta prevista.
+ *
+ * Sólo tiene sentido mientras el paciente sigue internado: una estadía ya
+ * cerrada no avanza. `vencida` marca las que pasaron la fecha prevista sin alta.
+ */
+function progresoEstadia(hospedaje: Hospedaje) {
+  const activo =
+    hospedaje.estado === "internado" || hospedaje.estado === "observacion";
+  if (!activo || !hospedaje.altaPrevista) return null;
+
+  const ingreso = new Date(hospedaje.fechaIngreso).getTime();
+  const alta = new Date(hospedaje.altaPrevista).getTime();
+  if (Number.isNaN(ingreso) || Number.isNaN(alta)) return null;
+
+  const total = Math.max(1, Math.ceil((alta - ingreso) / MS_DIA));
+  const transcurridos = Number(hospedaje.diasHospedado) || 0;
+
+  return {
+    porcentaje: Math.min(100, Math.max(0, (transcurridos / total) * 100)),
+    vencida: alta + MS_DIA < Date.now(),
+  };
 }
 
 export function HospedajePage() {
@@ -137,7 +169,8 @@ export function HospedajePage() {
                   {(row.original.requiereAislamiento || paciente.alergias) && (
                     <AlertTriangle
                       size={13}
-                      color="var(--chakra-colors-orange-500)"
+                      color="var(--chakra-colors-warning-fg)"
+                      aria-label="Requiere atención especial"
                     />
                   )}
                 </Flex>
@@ -169,13 +202,17 @@ export function HospedajePage() {
         accessorFn: (fila) =>
           [fila.sector, fila.jaula].filter(Boolean).join(" "),
         header: "Ubicación",
-        cell: ({ row }) => (
-          <Text fontSize="sm" color="ink.700">
-            {[row.original.sector, row.original.jaula]
-              .filter(Boolean)
-              .join(" · ") || "Sin asignar"}
-          </Text>
-        ),
+        cell: ({ row }) => {
+          const ubicacion = [row.original.sector, row.original.jaula]
+            .filter(Boolean)
+            .join(" · ");
+          return (
+            <Flex align="center" gap="1.5" color={ubicacion ? "ink.700" : "ink.400"}>
+              <MapPin size={14} />
+              <Text fontSize="sm">{ubicacion || "Sin asignar"}</Text>
+            </Flex>
+          );
+        },
       },
       {
         accessorKey: "fechaIngreso",
@@ -194,13 +231,36 @@ export function HospedajePage() {
       {
         accessorKey: "altaPrevista",
         header: "Alta prevista",
-        cell: ({ row }) => (
-          <Text fontSize="sm" color="ink.700">
-            {row.original.altaPrevista
-              ? fechaCalendario(row.original.altaPrevista)
-              : "Sin fecha"}
-          </Text>
-        ),
+        cell: ({ row }) => {
+          const avance = progresoEstadia(row.original);
+          return (
+            <Box minW="8.5rem">
+              <Text fontSize="sm" color="ink.700">
+                {row.original.altaPrevista
+                  ? fechaCalendario(row.original.altaPrevista)
+                  : "Sin fecha"}
+              </Text>
+              {avance && (
+                <Progress.Root
+                  value={avance.porcentaje}
+                  size="xs"
+                  mt="1.5"
+                  colorPalette={avance.vencida ? "orange" : "brand"}
+                  aria-label="Avance de la estadía"
+                >
+                  <Progress.Track>
+                    <Progress.Range />
+                  </Progress.Track>
+                </Progress.Root>
+              )}
+              {avance?.vencida && (
+                <Badge colorPalette="orange" variant="subtle" size="xs" mt="1">
+                  Alta vencida
+                </Badge>
+              )}
+            </Box>
+          );
+        },
       },
       {
         id: "responsable",
@@ -267,6 +327,14 @@ export function HospedajePage() {
     setFormAbierto(true);
   }
 
+  /** Las tarjetas de resumen funcionan como atajos de filtro. */
+  function filtrarDesdeTarjeta(nuevaVista: Vista, nuevoPeriodo: Periodo = "todas") {
+    const yaActiva = vista === nuevaVista && periodo === nuevoPeriodo;
+    setVista(yaActiva ? "activos" : nuevaVista);
+    setPeriodo(yaActiva ? "todas" : nuevoPeriodo);
+    setPagina(1);
+  }
+
   const hayFiltros =
     busqueda.trim().length > 0 ||
     vista !== "activos" ||
@@ -301,36 +369,70 @@ export function HospedajePage() {
           icono={BedDouble}
           etiqueta="Internados"
           valor={resumen.data?.internados ?? 0}
-          color="blue"
+          tono="info"
+          activa={vista === "internado" && periodo === "todas"}
+          onClick={() => filtrarDesdeTarjeta("internado")}
         />
         <TarjetaResumen
           icono={Stethoscope}
           etiqueta="En observación"
           valor={resumen.data?.enObservacion ?? 0}
-          color="orange"
+          tono="warning"
+          activa={vista === "observacion" && periodo === "todas"}
+          onClick={() => filtrarDesdeTarjeta("observacion")}
         />
         <TarjetaResumen
           icono={Activity}
           etiqueta="Controles hoy"
           valor={resumen.data?.cuidadosHoy ?? 0}
-          color="brand"
+          tono="brand"
         />
         <TarjetaResumen
           icono={CheckCircle2}
           etiqueta="Altas hoy"
           valor={resumen.data?.altasHoy ?? 0}
-          color="green"
+          tono="success"
+          activa={vista === "alta" && periodo === "hoy"}
+          onClick={() => filtrarDesdeTarjeta("alta", "hoy")}
         />
         <TarjetaResumen
           icono={Wallet}
           etiqueta="Estimado activo"
           valor={formatMoneda(resumen.data?.totalEstimadoActivos ?? 0)}
-          color="gray"
+          tono="neutro"
           compacto
         />
       </Grid>
 
       <Panel flush>
+        {/* Estado de la estadía: el orden sigue el recorrido del paciente. */}
+        <Box
+          px={{ base: "4", md: "5" }}
+          borderBottomWidth="1px"
+          borderColor="ink.200"
+          overflowX="auto"
+        >
+          <Tabs.Root
+            value={vista}
+            onValueChange={({ value }) => {
+              setVista(value as Vista);
+              setPagina(1);
+            }}
+            variant="line"
+            size="md"
+          >
+            <Tabs.List borderBottomWidth="0">
+              <Tabs.Trigger value="activos">Activos</Tabs.Trigger>
+              <Tabs.Trigger value="todos">Todos</Tabs.Trigger>
+              {ESTADOS_HOSPEDAJE.map((estado) => (
+                <Tabs.Trigger key={estado.valor} value={estado.valor}>
+                  {estado.etiqueta}
+                </Tabs.Trigger>
+              ))}
+            </Tabs.List>
+          </Tabs.Root>
+        </Box>
+
         <DataTable
           data={datos?.items ?? []}
           columns={columnas}
@@ -342,7 +444,7 @@ export function HospedajePage() {
           onFilaClick={(hospedaje) => setDetalleId(hospedaje.id)}
           estiloFila={(hospedaje) =>
             hospedaje.requiereAislamiento
-              ? { bg: "orange.50" }
+              ? { bg: "warning.subtle" }
               : undefined
           }
           acciones={
@@ -356,6 +458,7 @@ export function HospedajePage() {
                       setPagina(1);
                     }}
                     placeholder="Buscar paciente, responsable, jaula o motivo..."
+                    aria-label="Buscar hospedajes"
                     ps="9"
                   />
                   <Box
@@ -372,26 +475,6 @@ export function HospedajePage() {
               </Flex>
 
               <Flex gap="2" wrap="wrap">
-                <NativeSelect.Root size="sm" w="auto" minW="9rem">
-                  <NativeSelect.Field
-                    value={vista}
-                    onChange={(evento) => {
-                      setVista(evento.target.value as Vista);
-                      setPagina(1);
-                    }}
-                    aria-label="Estado"
-                  >
-                    <option value="activos">Activos</option>
-                    <option value="todos">Todos</option>
-                    {ESTADOS_HOSPEDAJE.map((estado) => (
-                      <option key={estado.valor} value={estado.valor}>
-                        {estado.etiqueta}
-                      </option>
-                    ))}
-                  </NativeSelect.Field>
-                  <NativeSelect.Indicator />
-                </NativeSelect.Root>
-
                 <NativeSelect.Root size="sm" w="auto" minW="9rem">
                   <NativeSelect.Field
                     value={tipo}
@@ -469,62 +552,109 @@ export function HospedajePage() {
 }
 
 const ESTILOS_TARJETA = {
-  blue: { bg: "blue.50", fg: "blue.600" },
-  orange: { bg: "orange.50", fg: "orange.600" },
-  green: { bg: "green.50", fg: "green.600" },
+  info: { bg: "info.subtle", fg: "info.fg" },
+  warning: { bg: "warning.subtle", fg: "warning.fg" },
+  success: { bg: "success.subtle", fg: "success.fg" },
   brand: { bg: "brand.subtle", fg: "brand.fg" },
-  gray: { bg: "gray.100", fg: "gray.600" },
+  neutro: { bg: "ink.100", fg: "ink.600" },
 } as const;
 
+/**
+ * Indicador del resumen: una `Card` con un `Stat`. Si recibe `onClick` actúa
+ * como atajo de filtro y se puede activar con teclado.
+ */
 function TarjetaResumen({
   icono: Icono,
   etiqueta,
   valor,
-  color,
+  tono,
   compacto,
+  activa = false,
+  onClick,
 }: {
-  icono: typeof Activity;
+  icono: LucideIcon;
   etiqueta: string;
   valor: string | number;
-  color: keyof typeof ESTILOS_TARJETA;
+  tono: keyof typeof ESTILOS_TARJETA;
   compacto?: boolean;
+  activa?: boolean;
+  onClick?: () => void;
 }) {
-  const estilo = ESTILOS_TARJETA[color];
+  const estilo = ESTILOS_TARJETA[tono];
+
+  function alTeclear(evento: KeyboardEvent<HTMLDivElement>) {
+    if (!onClick) return;
+    if (evento.key === "Enter" || evento.key === " ") {
+      evento.preventDefault();
+      onClick();
+    }
+  }
 
   return (
-    <Panel padding="3.5">
-      <Flex align="center" gap="3">
-        <Flex
-          align="center"
-          justify="center"
-          w="9"
-          h="9"
-          flexShrink={0}
-          borderRadius="lg"
-          bg={estilo.bg}
-          color={estilo.fg}
-        >
-          <Icono size={17} />
+    <Card.Root
+      variant="outline"
+      size="sm"
+      bg="surface"
+      borderColor={activa ? `${estilo.fg}` : "ink.200"}
+      boxShadow={
+        activa
+          ? "0 0 0 3px color-mix(in srgb, var(--chakra-colors-brand-500) 18%, transparent)"
+          : undefined
+      }
+      cursor={onClick ? "pointer" : "default"}
+      role={onClick ? "button" : undefined}
+      tabIndex={onClick ? 0 : undefined}
+      aria-pressed={onClick ? activa : undefined}
+      onClick={onClick}
+      onKeyDown={alTeclear}
+      transition="transform 160ms ease, box-shadow 160ms ease, border-color 160ms ease"
+      _hover={onClick ? { transform: "translateY(-2px)", boxShadow: "md" } : undefined}
+      _focusVisible={{
+        outline: "2px solid",
+        outlineColor: "brand.500",
+        outlineOffset: "2px",
+      }}
+    >
+      <Card.Body>
+        <Flex align="center" gap="3">
+          <Flex
+            align="center"
+            justify="center"
+            w="10"
+            h="10"
+            flexShrink={0}
+            borderRadius="lg"
+            bg={estilo.bg}
+            color={estilo.fg}
+          >
+            <Icono size={18} />
+          </Flex>
+          <Stat.Root minW={0} gap="0">
+            <Stat.Label
+              fontSize="2xs"
+              color="ink.500"
+              textTransform="uppercase"
+              letterSpacing="0.04em"
+            >
+              {etiqueta}
+            </Stat.Label>
+            <Stat.ValueText
+              fontSize={compacto ? "sm" : "xl"}
+              fontWeight="bold"
+              color="ink.900"
+              fontVariantNumeric="tabular-nums"
+              truncate
+            >
+              {valor}
+            </Stat.ValueText>
+            {onClick && (
+              <Stat.HelpText fontSize="2xs" color="ink.500">
+                {activa ? "Filtro aplicado" : "Tocá para filtrar"}
+              </Stat.HelpText>
+            )}
+          </Stat.Root>
         </Flex>
-        <Box minW={0}>
-          <Text
-            fontSize="2xs"
-            color="ink.500"
-            textTransform="uppercase"
-            letterSpacing="0.04em"
-          >
-            {etiqueta}
-          </Text>
-          <Text
-            fontSize={compacto ? "sm" : "lg"}
-            fontWeight="bold"
-            color="ink.900"
-            truncate
-          >
-            {valor}
-          </Text>
-        </Box>
-      </Flex>
-    </Panel>
+      </Card.Body>
+    </Card.Root>
   );
 }

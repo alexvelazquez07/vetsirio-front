@@ -61,6 +61,21 @@ export function usePersonalDetalle(id?: number) {
   });
 }
 
+export interface CupoPersonal {
+  maxUsuarios: number;
+  activos: number;
+  disponibles: number;
+}
+
+/** Cupo de usuarios del plan y cuántos están activos. */
+export function useCupoPersonal() {
+  return useQuery({
+    queryKey: ["personal", "cupo"],
+    queryFn: () => http.get<CupoPersonal>("/personal/cupo"),
+    staleTime: 30_000,
+  });
+}
+
 /** Roles asignables dentro de la veterinaria, con sus permisos. */
 export function useRolesPersonal() {
   return useQuery({
