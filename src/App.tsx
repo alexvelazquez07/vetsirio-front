@@ -7,6 +7,7 @@ import { Toaster } from "@/components/ui/toaster";
 import { ProveedorAuth } from "@/features/auth/auth.store";
 import { CambiarPasswordPage } from "@/features/auth/CambiarPasswordPage";
 import { LoginPage } from "@/features/auth/LoginPage";
+import { InformacionPage } from "@/features/informacion/InformacionPage";
 import { RecuperarPasswordPage } from "@/features/auth/RecuperarPasswordPage";
 import { RegistroPage } from "@/features/auth/RegistroPage";
 import { RestablecerPasswordPage } from "@/features/auth/RestablecerPasswordPage";
@@ -116,6 +117,8 @@ export default function App() {
                 una sesión abierta. Si estuviera dentro, SoloVisitantes mandaría
                 al inicio y el token nunca se usaría.
               */}
+              <Route path="/informacion" element={<InformacionPage />} />
+
               <Route
                 path="/restablecer-password"
                 element={<RestablecerPasswordPage />}
