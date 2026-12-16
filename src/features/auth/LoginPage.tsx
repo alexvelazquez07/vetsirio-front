@@ -10,7 +10,7 @@ import {
   Text,
 } from "@chakra-ui/react";
 import { zodResolver } from "@hookform/resolvers/zod";
-import { Eye, EyeOff, PawPrint } from "lucide-react";
+import { Eye, EyeOff, Info, PawPrint } from "lucide-react";
 import { useEffect, useState } from "react";
 import { useForm, type Resolver } from "react-hook-form";
 import { Link, useNavigate, useSearchParams } from "react-router-dom";
@@ -362,6 +362,25 @@ export function LoginPage() {
               ) : (
                 "Ingresar"
               )}
+            </Button>
+
+            <Button
+              asChild
+              variant="outline"
+              w="full"
+              h="11"
+              mt="3"
+              gap="2"
+              borderColor="ink.200"
+              color="ink.700"
+              fontWeight="semibold"
+              borderRadius="lg"
+              _hover={{ bg: "ink.50", borderColor: "ink.300" }}
+            >
+              <Link to="/informacion">
+                <Info size={17} />
+                Más Información
+              </Link>
             </Button>
           </chakra.form>
 
