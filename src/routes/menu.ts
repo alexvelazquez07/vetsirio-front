@@ -19,6 +19,7 @@ import {
   Scissors,
   Settings,
   ShieldCheck,
+  Sparkles,
   Stethoscope,
   Store,
   Syringe,
@@ -127,6 +128,12 @@ export const MENU: GrupoMenu[] = [
         permiso: "ventas.ver",
       },
       { etiqueta: "Servicios", ruta: "/servicios", icono: Activity, permiso: "servicios.ver" },
+      {
+        etiqueta: "Promociones",
+        ruta: "/promociones",
+        icono: Sparkles,
+        permiso: "promociones.ver",
+      },
     ],
   },
   {
