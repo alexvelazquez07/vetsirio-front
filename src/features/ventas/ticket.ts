@@ -115,14 +115,16 @@ export function ticketDesdeVenta(
     vendedor: [venta.usuario?.nombre, venta.usuario?.apellido]
       .filter(Boolean)
       .join(" "),
-    items: (venta.items ?? []).map((item) => ({
-      descripcion: item.descripcion,
-      codigo: item.codigo,
-      cantidad: item.cantidad,
-      precioUnitario: item.costoUnitario,
-      porcentajeIva: item.porcentajeIva,
-      total: item.total,
-    })),
+    items: (venta.items ?? [])
+      .filter((item) => !item.esComponentePromocion)
+      .map((item) => ({
+        descripcion: item.descripcion,
+        codigo: item.codigo,
+        cantidad: item.cantidad,
+        precioUnitario: item.costoUnitario,
+        porcentajeIva: item.porcentajeIva,
+        total: item.total,
+      })),
     subtotal: venta.subtotal,
     iva5: venta.iva5,
     iva10: venta.iva10,

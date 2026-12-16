@@ -44,6 +44,13 @@ export interface VentaItem {
   id: number;
   productoId: number | null;
   servicioId?: number | null;
+  promocionId?: number | null;
+  /**
+   * Línea interna de una promoción: descuenta stock pero no se factura ni se
+   * muestra en el comprobante. El precio del combo viaja en la línea de la
+   * promoción.
+   */
+  esComponentePromocion?: boolean;
   loteId: number | null;
   descripcion: string;
   codigo: string | null;
@@ -65,6 +72,11 @@ export interface VentaItem {
   servicio?: {
     id: number;
     codigo: string | null;
+    nombre: string;
+  } | null;
+  promocion?: {
+    id: number;
+    codigo: string;
     nombre: string;
   } | null;
   lote?: {
@@ -154,14 +166,17 @@ export interface VentaFiltros {
   direccion?: "asc" | "desc";
 }
 
-export type TipoItemVenta = "producto" | "servicio";
+export type TipoItemVenta = "producto" | "servicio" | "promocion";
 
 export interface VentaItemPayload {
   tipoItem: TipoItemVenta;
   productoId: number | null;
   servicioId: number | null;
+  /** Sólo para `tipoItem: "promocion"`: el backend toma nombre y precio de acá. */
+  promocionId?: number | null;
   cantidad: number;
-  costoUnitario: number;
+  /** Obligatorio para servicios; en promociones el backend usa el precio cargado. */
+  costoUnitario?: number;
   porcentajeIva: PorcentajeIvaVenta;
   descripcion?: string;
   codigoLote?: string;

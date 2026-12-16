@@ -55,6 +55,11 @@ import {
 } from "@/features/products/products.service";
 import { montoVigente } from "@/features/products/precios";
 import {
+  buscarPromocionPorCodigoVenta,
+  useBuscarPromocionesVenta,
+  type Promocion,
+} from "@/features/promociones/promociones.service";
+import {
   formatCantidad,
   formatFecha,
   formatFechaCalendario,
@@ -92,6 +97,11 @@ export interface LineaFormularioVenta {
   key: string;
   producto: Producto | null;
   servicio: Servicio | null;
+  /**
+   * Promoción/combo vendido como una sola línea. El precio no se edita: lo fija
+   * la promoción cargada y el backend lo vuelve a resolver al guardar.
+   */
+  promocion: PromocionLinea | null;
   codigoSku: string;
   cantidad: string;
   precioUnitario: string;
@@ -100,6 +110,15 @@ export interface LineaFormularioVenta {
   codigoLote: string;
   fechaVencimiento: string;
   descripcion: string;
+}
+
+/** Datos de la promoción que necesita el carrito, sin el detalle de componentes. */
+export interface PromocionLinea {
+  id: number;
+  codigo: string;
+  nombre: string;
+  precio: number;
+  porcentajeIva: PorcentajeIvaVenta;
 }
 
 interface Errores {
@@ -168,6 +187,7 @@ function nuevaLinea(): LineaFormularioVenta {
     key: crypto.randomUUID(),
     producto: null,
     servicio: null,
+    promocion: null,
     codigoSku: "",
     cantidad: "1",
     precioUnitario: "",
@@ -183,7 +203,7 @@ function ivaDeNumero(valor: number | undefined, respaldo: PorcentajeIvaVenta): P
 }
 
 function lineaOcupada(linea: LineaFormularioVenta): boolean {
-  return linea.producto !== null || linea.servicio !== null;
+  return linea.producto !== null || linea.servicio !== null || linea.promocion !== null;
 }
 
 /**
@@ -219,7 +239,12 @@ function productoSinPrecio(producto: Producto, fecha: string): boolean {
 }
 
 function nombreDeLinea(linea: LineaFormularioVenta): string {
-  return linea.producto?.nombre ?? linea.servicio?.nombre ?? "ítem";
+  return (
+    linea.producto?.nombre ??
+    linea.servicio?.nombre ??
+    linea.promocion?.nombre ??
+    "ítem"
+  );
 }
 
 function lineaDesdeProducto(
@@ -249,7 +274,53 @@ function lineaDesdeServicio(servicio: Servicio): LineaFormularioVenta {
   };
 }
 
+/** Convierte la promoción que devuelve la API a lo que necesita el carrito. */
+function promocionLinea(promocion: Promocion): PromocionLinea {
+  return {
+    id: promocion.id,
+    codigo: promocion.codigo,
+    nombre: promocion.nombre,
+    precio: Number(promocion.precio) || 0,
+    porcentajeIva: ivaDeNumero(promocion.porcentajeIva, 10),
+  };
+}
+
+function lineaDesdePromocion(promocion: PromocionLinea): LineaFormularioVenta {
+  return {
+    ...nuevaLinea(),
+    producto: null,
+    servicio: null,
+    promocion,
+    codigoSku: promocion.codigo,
+    porcentajeIva: promocion.porcentajeIva,
+    precioUnitario: String(promocion.precio),
+    descripcion: promocion.nombre,
+  };
+}
+
 function lineaDesdeItem(item: VentaItem): LineaFormularioVenta {
+  // Las líneas internas de una promoción sólo mueven stock: nunca se muestran
+  // ni se reenvían como ítems del comprobante.
+  if (item.promocionId || item.promocion) {
+    const promocion: PromocionLinea = {
+      id: item.promocion?.id ?? (item.promocionId as number),
+      codigo: item.promocion?.codigo ?? item.codigo ?? "",
+      nombre: item.promocion?.nombre ?? item.descripcion ?? "Promoción",
+      precio: Number(item.costoUnitario) || 0,
+      porcentajeIva: ivaDeNumero(item.porcentajeIva, 10),
+    };
+
+    return {
+      ...nuevaLinea(),
+      promocion,
+      codigoSku: promocion.codigo,
+      cantidad: String(item.cantidad ?? 1),
+      precioUnitario: String(item.costoUnitario ?? 0),
+      porcentajeIva: promocion.porcentajeIva,
+      descripcion: item.descripcion || promocion.nombre,
+    };
+  }
+
   if (item.servicio || item.servicioId) {
     const servicio = item.servicio
       ? ({
@@ -848,12 +919,14 @@ function BuscadorRapidoItem({
   fechaEmision,
   onAgregarProducto,
   onAgregarServicio,
+  onAgregarPromocion,
   onCrearProducto,
   onAbrirCatalogo,
 }: {
   fechaEmision: string;
   onAgregarProducto: (producto: Producto) => ResultadoItem;
   onAgregarServicio: (servicio: Servicio) => ResultadoItem;
+  onAgregarPromocion: (promocion: Promocion) => ResultadoItem;
   onCrearProducto: (codigo: string) => void;
   onAbrirCatalogo: () => void;
 }) {
@@ -876,10 +949,12 @@ function BuscadorRapidoItem({
     [],
     5,
   );
+  const consultaPromociones = useBuscarPromocionesVenta(busqueda, busqueda.length >= 2, 5);
 
   const resultados: Array<
     | { tipo: "producto"; producto: Producto }
     | { tipo: "servicio"; servicio: Servicio }
+    | { tipo: "promocion"; promocion: Promocion }
   > = [
     ...(consultaProductos.data?.items ?? []).map((producto) => ({
       tipo: "producto" as const,
@@ -889,12 +964,19 @@ function BuscadorRapidoItem({
       tipo: "servicio" as const,
       servicio,
     })),
+    ...(consultaPromociones.data?.items ?? []).map((promocion) => ({
+      tipo: "promocion" as const,
+      promocion,
+    })),
   ];
 
   const mostrarSugerencias =
     texto.trim().length >= 2 && busqueda.length >= 2 && !resolviendo;
   const indiceSeguro = Math.min(indiceActivo, Math.max(resultados.length - 1, 0));
-  const cargando = consultaProductos.isFetching || consultaServicios.isFetching;
+  const cargando =
+    consultaProductos.isFetching ||
+    consultaServicios.isFetching ||
+    consultaPromociones.isFetching;
 
   function aplicar(resultado: ResultadoItem) {
     if (!resultado.ok) {
@@ -919,15 +1001,23 @@ function BuscadorRapidoItem({
     aplicar(onAgregarServicio(servicio));
   }
 
+  function agregarPromocion(promocion: Promocion) {
+    aplicar(onAgregarPromocion(promocion));
+  }
+
   function agregarResultado(resultado: {
     tipo: "producto";
     producto: Producto;
   } | {
     tipo: "servicio";
     servicio: Servicio;
+  } | {
+    tipo: "promocion";
+    promocion: Promocion;
   }) {
     if (resultado.tipo === "producto") agregarProducto(resultado.producto);
-    else agregarServicio(resultado.servicio);
+    else if (resultado.tipo === "servicio") agregarServicio(resultado.servicio);
+    else agregarPromocion(resultado.promocion);
   }
 
   async function confirmar() {
@@ -941,11 +1031,12 @@ function BuscadorRapidoItem({
     try {
       // El lector escribe el código completo y envía Enter. Se resuelve primero
       // por código exacto (SKU, código de barras o SIFEN) para no agregar el
-      // producto equivocado por una coincidencia parcial de nombre. Producto y
-      // servicio se piden en paralelo para no sumar dos esperas.
-      const [producto, servicio] = await Promise.all([
+      // producto equivocado por una coincidencia parcial de nombre. Producto,
+      // servicio y promoción se piden en paralelo para no sumar tres esperas.
+      const [producto, servicio, promocion] = await Promise.all([
         buscarProductoPorCodigoVenta(codigo),
         buscarServicioPorCodigoVenta(codigo),
+        buscarPromocionPorCodigoVenta(codigo),
       ]);
 
       if (producto) {
@@ -954,6 +1045,10 @@ function BuscadorRapidoItem({
       }
       if (servicio) {
         agregarServicio(servicio);
+        return;
+      }
+      if (promocion) {
+        agregarPromocion(promocion);
         return;
       }
 
@@ -1040,7 +1135,7 @@ function BuscadorRapidoItem({
               setFeedback(null);
             }}
             onKeyDown={teclas}
-            placeholder="Escaneá un código o buscá por nombre, SKU o código de barras…"
+            placeholder="Escaneá un código o buscá producto, servicio o combo…"
             autoComplete="off"
             role="combobox"
             aria-expanded={mostrarSugerencias}
@@ -1166,6 +1261,69 @@ function BuscadorRapidoItem({
                   );
                 }
 
+                if (resultado.tipo === "promocion") {
+                  const promocion = resultado.promocion;
+
+                  return (
+                    <Box
+                      key={`pr-${promocion.id}`}
+                      id={`venta-sugerencia-${indice}`}
+                      role="option"
+                      aria-selected={activo}
+                      px="3"
+                      py="2"
+                      cursor="pointer"
+                      bg={activo ? "brand.subtle" : "transparent"}
+                      onMouseDown={(evento: React.MouseEvent) =>
+                        evento.preventDefault()
+                      }
+                      onMouseEnter={() => setIndiceActivo(indice)}
+                      onClick={() => agregarPromocion(promocion)}
+                    >
+                      <Flex justify="space-between" align="center" gap="3">
+                        <Box minW="0" flex="1">
+                          <Flex align="center" gap="2" minW="0">
+                            <Text
+                              fontSize="sm"
+                              fontWeight="medium"
+                              color="ink.900"
+                              truncate
+                            >
+                              {promocion.nombre}
+                            </Text>
+                            <Badge
+                              colorPalette="purple"
+                              variant="subtle"
+                              size="xs"
+                            >
+                              Combo
+                            </Badge>
+                          </Flex>
+                          <Text
+                            fontSize="2xs"
+                            color="ink.500"
+                            fontFamily="mono"
+                            truncate
+                          >
+                            {promocion.codigo} ·{" "}
+                            {promocion.componentes === 1
+                              ? "1 componente"
+                              : `${promocion.componentes} componentes`}
+                          </Text>
+                        </Box>
+                        <Text
+                          fontSize="xs"
+                          fontWeight="medium"
+                          color="ink.700"
+                          flexShrink={0}
+                        >
+                          {formatearMonto("PYG", promocion.precio)}
+                        </Text>
+                      </Flex>
+                    </Box>
+                  );
+                }
+
                 const servicio = resultado.servicio;
 
                 return (
@@ -1282,6 +1440,7 @@ function FilaVenta({
 }) {
   const producto = linea.producto;
   const servicio = linea.servicio;
+  const promocion = linea.promocion;
   const calculo = calcularLineaVenta({
     cantidad: aNumero(linea.cantidad),
     costoUnitario: aNumero(linea.precioUnitario),
@@ -1318,15 +1477,22 @@ function FilaVenta({
           truncate
           title={linea.codigoSku || undefined}
         >
-          {linea.codigoSku || (servicio ? "SERV" : "—")}
+          {linea.codigoSku || (servicio ? "SERV" : promocion ? "COMBO" : "—")}
         </Text>
       </Table.Cell>
 
       <Table.Cell {...celda} minW="12rem">
         <Box minW="0">
-          <Text fontSize="xs" fontWeight="semibold" color="ink.900" truncate title={etiqueta}>
-            {etiqueta}
-          </Text>
+          <Flex align="center" gap="1.5" minW="0">
+            <Text fontSize="xs" fontWeight="semibold" color="ink.900" truncate title={etiqueta}>
+              {etiqueta}
+            </Text>
+            {promocion && (
+              <Badge colorPalette="purple" variant="subtle" size="xs" flexShrink={0}>
+                Combo
+              </Badge>
+            )}
+          </Flex>
         </Box>
         {error && (
           <Text fontSize="2xs" color="danger.fg" fontWeight="medium" role="alert">
@@ -1360,14 +1526,14 @@ function FilaVenta({
           onChange={(valor) => onCambiar({ precioUnitario: valor === null ? "" : String(valor) })}
           placeholder="0"
           disabled={!cantidadLlena}
-          readOnly={producto !== null}
+          readOnly={producto !== null || promocion !== null}
           simbolo={moneda === "USD" ? "US$" : undefined}
           decimales={moneda === "USD" ? 2 : 0}
         />
       </Table.Cell>
 
       <Table.Cell {...celda} w="5.5rem">
-        <NativeSelect.Root size="xs" disabled={!precioLleno}>
+        <NativeSelect.Root size="xs" disabled={!precioLleno || promocion !== null}>
           <NativeSelect.Field
             value={linea.porcentajeIva}
             onChange={(evento) =>
@@ -1525,7 +1691,9 @@ export function VentaForm({
   const [errorCobro, setErrorCobro] = useState<string | null>(null);
 
   const [lineas, setLineas] = useState<LineaFormularioVenta[]>(() =>
-    (ventaInicial?.items ?? []).map(lineaDesdeItem),
+    (ventaInicial?.items ?? [])
+      .filter((item) => !item.esComponentePromocion)
+      .map(lineaDesdeItem),
   );
 
   // El precio de un producto siempre es el vigente a la fecha de emisión: al
@@ -1725,6 +1893,53 @@ export function VentaForm({
     return {
       ok: true,
       mensaje: `Agregado: «${servicio.nombre}».`,
+      key: nueva.key,
+    };
+  }
+
+  /**
+   * Agrega una promoción como una línea única.
+   *
+   * El precio no se edita acá: lo toma la promoción cargada y el backend lo
+   * vuelve a resolver al emitir. Los productos del combo se descuentan del
+   * stock en el servidor.
+   */
+  function agregarPromocion(promocion: Promocion): ResultadoItem {
+    if (!promocion.vigente) {
+      const motivo =
+        promocion.estado === "programada"
+          ? "todavía no está vigente"
+          : promocion.estado === "vencida"
+            ? "está vencida"
+            : "está inactiva";
+      const mensaje = `La promoción «${promocion.nombre}» ${motivo}.`;
+      toaster.error({ title: "Promoción no disponible", description: mensaje });
+      return { ok: false, mensaje };
+    }
+
+    if (Number(promocion.precio) <= 0) {
+      const mensaje = `La promoción «${promocion.nombre}» no tiene precio de venta.`;
+      toaster.error({ title: "Promoción sin precio", description: mensaje });
+      return { ok: false, mensaje };
+    }
+
+    const existente = lineas.find(
+      (linea) => linea.promocion?.id === promocion.id,
+    );
+    if (existente) {
+      const cantidad = incrementarLinea(existente.key);
+      return {
+        ok: true,
+        mensaje: `«${promocion.nombre}» ahora son ${formatCantidad(cantidad)}.`,
+        key: existente.key,
+      };
+    }
+
+    const nueva = lineaDesdePromocion(promocionLinea(promocion));
+    colocarLinea(nueva);
+    return {
+      ok: true,
+      mensaje: `Agregado: «${promocion.nombre}».`,
       key: nueva.key,
     };
   }
@@ -1934,26 +2149,33 @@ export function VentaForm({
     for (const linea of lineasOcupadas) {
       const producto = linea.producto;
       const servicio = linea.servicio;
+      const promocion = linea.promocion;
       let error: string | undefined;
 
       if (producto && productoSinPrecio(producto, fechaEmision)) {
         error = `Sin precio de venta vigente al ${formatFechaCalendario(fechaEmision)}.`;
+      } else if (promocion && promocion.precio <= 0) {
+        error = "La promoción no tiene precio de venta.";
       } else if (aNumero(linea.cantidad) <= 0) {
         error = "La cantidad debe ser mayor a cero.";
-      } else if (linea.precioUnitario.trim() === "") {
+      } else if (!promocion && linea.precioUnitario.trim() === "") {
         error = "Indicá el precio unitario.";
-      } else if (aNumero(linea.precioUnitario) < 0) {
+      } else if (!promocion && aNumero(linea.precioUnitario) < 0) {
         error = "El precio no puede ser negativo.";
       }
 
       // Las ventas no piden lote ni vencimiento: sólo se evita repetir el ítem.
-      const clave = producto
-        ? `p:${producto.id}|${linea.codigoLote.trim().toUpperCase()}`
-        : `s:${servicio!.id}`;
+      const clave = promocion
+        ? `pr:${promocion.id}`
+        : producto
+          ? `p:${producto.id}|${linea.codigoLote.trim().toUpperCase()}`
+          : `s:${servicio!.id}`;
       if (!error && claves.has(clave)) {
-        error = producto
-          ? "Este producto ya está cargado."
-          : "Este servicio ya está cargado.";
+        error = promocion
+          ? "Esta promoción ya está cargada."
+          : producto
+            ? "Este producto ya está cargado."
+            : "Este servicio ya está cargado.";
       }
       claves.add(clave);
       if (error) erroresPorLinea[linea.key] = error;
@@ -1989,6 +2211,18 @@ export function VentaForm({
 
     const items: VentaItemPayload[] = [];
     for (const linea of lineasOcupadas) {
+      if (linea.promocion) {
+        items.push({
+          tipoItem: "promocion",
+          productoId: null,
+          servicioId: null,
+          promocionId: linea.promocion.id,
+          cantidad: aNumero(linea.cantidad),
+          porcentajeIva: linea.porcentajeIva,
+          ...(linea.descripcion.trim() ? { descripcion: linea.descripcion.trim() } : {}),
+        });
+        continue;
+      }
       if (linea.producto) {
         items.push({
           tipoItem: "producto",
@@ -2628,6 +2862,7 @@ export function VentaForm({
                   fechaEmision={fechaEmision}
                   onAgregarProducto={agregarProducto}
                   onAgregarServicio={agregarServicio}
+                  onAgregarPromocion={agregarPromocion}
                   onCrearProducto={abrirAltaConCodigo}
                   onAbrirCatalogo={() => setBuscadorAbierto(true)}
                 />

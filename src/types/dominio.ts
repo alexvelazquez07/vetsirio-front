@@ -732,6 +732,56 @@ export interface Servicio {
   categoria?: CategoriaServicio | null;
 }
 
+export interface PromocionItem {
+  id: number;
+  productoId: number | null;
+  servicioId: number | null;
+  cantidad: string | number;
+  descripcion: string | null;
+  producto?: {
+    id: number;
+    codigo: string;
+    nombre: string;
+    unidadMedida: string;
+    stockActual: string | number;
+    activo: boolean;
+  } | null;
+  servicio?: {
+    id: number;
+    codigo: string | null;
+    nombre: string;
+    precio: string | number;
+    activo: boolean;
+  } | null;
+}
+
+/** Estado comercial derivado por el backend con la misma regla que usa la venta. */
+export type EstadoPromocion = "activa" | "programada" | "vencida" | "inactiva";
+
+/**
+ * Promoción o combo con SKU propio.
+ *
+ * Se vende como una sola línea: su precio es `precio` y los productos que la
+ * componen descuentan stock sin facturarse por separado.
+ */
+export interface Promocion {
+  id: number;
+  codigo: string;
+  nombre: string;
+  descripcion: string | null;
+  precio: string | number;
+  porcentajeIva: number;
+  vigenteDesde: string;
+  vigenteHasta: string | null;
+  activo: boolean;
+  estado: EstadoPromocion;
+  vigente: boolean;
+  componentes: number;
+  items: PromocionItem[];
+  creadoEn?: string;
+  actualizadoEn?: string;
+}
+
 export interface Proveedor {
   id: number;
   documento: string;

@@ -30,6 +30,7 @@ import { ComprasPage } from "@/features/purchases/ComprasPage";
 import { VentasPage } from "@/features/ventas/VentasPage";
 import { TratamientosPage } from "@/features/tratamientos/TratamientosPage";
 import { ServiciosPage } from "@/features/servicios/ServiciosPage";
+import { PromocionesPage } from "@/features/promociones/PromocionesPage";
 import { ConsultasPage } from "@/features/consultations/ConsultasPage";
 import { SuscripcionPage } from "@/features/subscription/SuscripcionPage";
 import { SugerenciasPage } from "@/features/sugerencias/SugerenciasPage";
@@ -227,6 +228,12 @@ export default function App() {
                    >
                      <Route path="servicios" element={<ServiciosPage />} />
                    </Route>
+
+                  <Route
+                    element={<RutaConPermiso permiso="promociones.ver" />}
+                  >
+                    <Route path="promociones" element={<PromocionesPage />} />
+                  </Route>
 
                   <Route
                     element={<RutaConPermiso permiso="proveedores.ver" />}
