@@ -20,7 +20,7 @@ import type {
  */
 
 const PAGINA_INICIAL = 1;
-export const POR_PAGINA = 5;
+export const POR_PAGINA = 10;
 
 // ============================================================================
 //  Clientes
