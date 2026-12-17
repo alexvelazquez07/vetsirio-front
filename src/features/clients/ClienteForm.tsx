@@ -245,10 +245,9 @@ function CampoConIcono({
  * Formulario de cliente.
  *
  * Los documentos van en campos separados, no en un selector único: en Paraguay
- * una persona natural puede tener cédula y RUC a la vez. Se cargan los que
- * tenga y el resto queda vacío. Al menos uno es obligatorio: sin documento el
- * cliente no se puede localizar ni facturar. El nombre siempre, y la razón
- * social sólo si factura a nombre de una empresa.
+ * una persona natural puede tener cédula y RUC a la vez. Ambos son opcionales:
+ * se cargan si el cliente los tiene y si no queda vacío. El nombre siempre, y
+ * la razón social sólo si factura a nombre de una empresa.
  *
  * No trae botones de pie: <FormDialog> pone el "Registrar" y dispara el envío
  * por `formId`.
@@ -312,30 +311,20 @@ export function ClienteForm({
   function validar(): Errores {
     const nuevos: Errores = {};
 
-    // Cada documento se valida por su cuenta y sólo si se cargó.
+    // Cada documento es opcional y se valida por su cuenta sólo si se cargó.
     const documentos = [
       { campo: "cedula" as const, etiqueta: "cédula", patron: /^\d{7,8}$/, largo: "7 u 8" },
       { campo: "ruc" as const, etiqueta: "RUC", patron: /^\d{8,11}$/, largo: "8 a 11" },
     ];
-
-    // Se conserva el pasaporte de clientes existentes, aunque ya no se captura
-    // desde este formulario.
-    let hayDocumento = Boolean(valores.pasaporte.trim());
 
     for (const { campo, etiqueta, patron, largo } of documentos) {
       const valor = valores[campo].replace(/\D/g, "");
 
       if (!valor) continue;
 
-      hayDocumento = true;
-
       if (!patron.test(valor)) {
         nuevos[campo] = `El ${etiqueta} tiene ${largo} dígitos.`;
       }
-    }
-
-    if (!hayDocumento) {
-      nuevos.cedula = "Cargá al menos un documento: cédula o RUC.";
     }
 
     if (valores.nombres.trim().length < 2) {
@@ -427,7 +416,7 @@ export function ClienteForm({
                 onChange={(valor) => cambiar("cedula", valor)}
                 onBlur={() => cambiar("cedula", valores.cedula.replace(/\D/g, ""))}
                 error={error("cedula")}
-                ayuda="Cargá la cédula, el RUC o ambos."
+                ayuda="Opcional. Cargá la cédula, el RUC o ambos."
               />
 
               <CampoConIcono
@@ -440,7 +429,7 @@ export function ClienteForm({
                 onChange={(valor) => cambiar("ruc", valor)}
                 onBlur={() => cambiar("ruc", formatearRuc(valores.ruc))}
                 error={error("ruc")}
-                ayuda="Se agrega el guion antes del dígito verificador."
+                ayuda="Opcional. Se agrega el guion antes del dígito verificador."
               />
             </Grid>
 

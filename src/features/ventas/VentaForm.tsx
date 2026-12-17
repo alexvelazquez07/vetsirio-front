@@ -2014,25 +2014,21 @@ export function VentaForm({
 
   async function guardarClienteRapido() {
     setErrorAltaCliente(null);
-    if (!nuevoCliente.documento.trim()) {
-      setErrorAltaCliente("Ingresá el documento del cliente.");
-      return;
-    }
     if (!nuevoCliente.razonSocial.trim() && !nuevoCliente.nombres.trim()) {
       setErrorAltaCliente("Ingresá razón social o nombre y apellido.");
       return;
     }
 
+    const documento = nuevoCliente.documento.trim();
+    const digitosDocumento = documento.replace(/\D/g, "");
+
     try {
       const creado = await crearCliente.mutateAsync({
         cedula:
-          nuevoCliente.documento.replace(/\D/g, "").length <= 10
-            ? nuevoCliente.documento
+          digitosDocumento.length > 0 && digitosDocumento.length <= 10
+            ? documento
             : undefined,
-        ruc:
-          nuevoCliente.documento.replace(/\D/g, "").length >= 11
-            ? nuevoCliente.documento
-            : undefined,
+        ruc: digitosDocumento.length >= 11 ? documento : undefined,
         razonSocial: nuevoCliente.razonSocial || undefined,
         nombres: nuevoCliente.nombres || undefined,
         apellidos: nuevoCliente.apellidos || undefined,
@@ -2502,7 +2498,7 @@ export function VentaForm({
                 onCerrar={() => setAltaCliente(false)}
               >
                 <Grid templateColumns={{ base: "1fr", md: "1fr 1fr" }} gap="2.5">
-                  <Campo etiqueta="Documento">
+                  <Campo etiqueta="Documento (opcional)">
                     <Input
                       size="sm"
                       value={nuevoCliente.documento}
