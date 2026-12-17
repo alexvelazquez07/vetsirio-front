@@ -2023,12 +2023,13 @@ export function VentaForm({
     const digitosDocumento = documento.replace(/\D/g, "");
 
     try {
+      const esRuc = documento.includes("-") || digitosDocumento.length >= 11;
       const creado = await crearCliente.mutateAsync({
         cedula:
-          digitosDocumento.length > 0 && digitosDocumento.length <= 10
+          !esRuc && digitosDocumento.length > 0 && digitosDocumento.length <= 10
             ? documento
             : undefined,
-        ruc: digitosDocumento.length >= 11 ? documento : undefined,
+        ruc: esRuc ? documento : undefined,
         razonSocial: nuevoCliente.razonSocial || undefined,
         nombres: nuevoCliente.nombres || undefined,
         apellidos: nuevoCliente.apellidos || undefined,
