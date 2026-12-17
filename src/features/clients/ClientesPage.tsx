@@ -59,7 +59,7 @@ import {
   descargarClientesPdf,
 } from "./clientes.export";
 import { ClienteForm, type ClienteFormValues } from "./ClienteForm";
-import { formatRuc, iniciales } from "@/lib/formato";
+import { iniciales } from "@/lib/formato";
 import type { Cliente } from "@/types/dominio";
 
 /**
@@ -262,7 +262,7 @@ export function ClientesPage() {
             color={row.original.ruc ? "ink.700" : "ink.400"}
             fontVariantNumeric="tabular-nums"
           >
-            {row.original.ruc ? formatRuc(row.original.ruc) : "—"}
+            {row.original.ruc ?? "—"}
           </chakra.span>
         ),
       },
@@ -674,7 +674,7 @@ export function ClientesPage() {
                               color="var(--chakra-colors-ink-400)"
                             />
                             <Text fontSize="sm" fontVariantNumeric="tabular-nums">
-                              RUC {formatRuc(cliente.ruc)}
+                              RUC {cliente.ruc}
                             </Text>
                           </Flex>
                         )}
