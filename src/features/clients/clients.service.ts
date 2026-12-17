@@ -197,9 +197,9 @@ export function useBuscarClientes(termino: string, activo = true) {
 /**
  * Datos que se envían al crear o editar un cliente.
  *
- * Los tres documentos son campos opcionales e independientes, y el backend
- * exige al menos uno. No hay `tipoDocumento` que enviar: el backend lo deriva
- * del documento principal para no obligar al cliente a elegir.
+ * Los tres documentos son campos opcionales e independientes. No hay
+ * `tipoDocumento` que enviar: el backend lo deriva del documento principal para
+ * no obligar al cliente a elegir.
  */
 export interface ClienteFormData {
   cedula?: string;
