@@ -14,6 +14,7 @@ import {
   CheckCircle2,
   FileDown,
   FileSpreadsheet,
+  Hash,
   LayoutGrid,
   MapPin,
   Pencil,
@@ -58,6 +59,7 @@ import {
   descargarClientesPdf,
 } from "./clientes.export";
 import { ClienteForm, type ClienteFormValues } from "./ClienteForm";
+import { formatRuc, iniciales } from "@/lib/formato";
 import type { Cliente } from "@/types/dominio";
 
 /**
@@ -210,20 +212,58 @@ export function ClientesPage() {
       {
         accessorKey: "nombreCompleto",
         header: "Cliente",
+        cell: ({ row }) => {
+          const cliente = row.original;
+
+          return (
+            <Flex align="center" gap="3">
+              <Flex
+                align="center"
+                justify="center"
+                w="9"
+                h="9"
+                borderRadius="full"
+                bg={cliente.activo ? "brand.subtle" : "ink.100"}
+                color={cliente.activo ? "brand.fg" : "ink.500"}
+                fontSize="xs"
+                fontWeight="bold"
+                flexShrink={0}
+                aria-hidden="true"
+              >
+                {iniciales(cliente.nombreCompleto)}
+              </Flex>
+              <Box minW="0">
+                <chakra.span
+                  fontWeight="semibold"
+                  color="ink.900"
+                  display="block"
+                >
+                  {cliente.nombreCompleto}
+                </chakra.span>
+                <chakra.span
+                  display="block"
+                  fontSize="xs"
+                  color="ink.500"
+                  fontVariantNumeric="tabular-nums"
+                >
+                  {documentoCliente(cliente)}
+                </chakra.span>
+              </Box>
+            </Flex>
+          );
+        },
+      },
+      {
+        accessorKey: "ruc",
+        header: "RUC",
         cell: ({ row }) => (
-          <Box>
-            <chakra.span fontWeight="semibold" color="ink.900">
-              {row.original.nombreCompleto}
-            </chakra.span>
-            <chakra.span
-              display="block"
-              fontSize="xs"
-              color="ink.500"
-              fontVariantNumeric="tabular-nums"
-            >
-              {documentoCliente(row.original)}
-            </chakra.span>
-          </Box>
+          <chakra.span
+            fontSize="sm"
+            color={row.original.ruc ? "ink.700" : "ink.400"}
+            fontVariantNumeric="tabular-nums"
+          >
+            {row.original.ruc ? formatRuc(row.original.ruc) : "—"}
+          </chakra.span>
         ),
       },
       {
@@ -557,37 +597,54 @@ export function ClientesPage() {
                       }}
                     >
                       <Flex align="flex-start" justify="space-between" gap="3">
-                        <Box minW="0" flex="1">
-                          <chakra.button
-                            type="button"
-                            textAlign="left"
-                            fontWeight="semibold"
-                            color="ink.900"
-                            lineHeight="1.4"
-                            onClick={() => {
-                              if (puede("clientes.editar"))
-                                dialogo.abrirEditar(cliente.id);
-                            }}
-                            cursor={
-                              puede("clientes.editar") ? "pointer" : "default"
-                            }
-                            _hover={
-                              puede("clientes.editar")
-                                ? { color: "brand.fg" }
-                                : undefined
-                            }
-                          >
-                            {cliente.nombreCompleto}
-                          </chakra.button>
-                          <Text
+                        <Flex align="center" gap="3" minW="0" flex="1">
+                          <Flex
+                            align="center"
+                            justify="center"
+                            w="10"
+                            h="10"
+                            borderRadius="full"
+                            bg={cliente.activo ? "brand.subtle" : "ink.100"}
+                            color={cliente.activo ? "brand.fg" : "ink.500"}
                             fontSize="xs"
-                            color="ink.500"
-                            mt="1"
-                            fontVariantNumeric="tabular-nums"
+                            fontWeight="bold"
+                            flexShrink={0}
+                            aria-hidden="true"
                           >
-                            {documentoCliente(cliente)}
-                          </Text>
-                        </Box>
+                            {iniciales(cliente.nombreCompleto)}
+                          </Flex>
+                          <Box minW="0" flex="1">
+                            <chakra.button
+                              type="button"
+                              textAlign="left"
+                              fontWeight="semibold"
+                              color="ink.900"
+                              lineHeight="1.4"
+                              onClick={() => {
+                                if (puede("clientes.editar"))
+                                  dialogo.abrirEditar(cliente.id);
+                              }}
+                              cursor={
+                                puede("clientes.editar") ? "pointer" : "default"
+                              }
+                              _hover={
+                                puede("clientes.editar")
+                                  ? { color: "brand.fg" }
+                                  : undefined
+                              }
+                            >
+                              {cliente.nombreCompleto}
+                            </chakra.button>
+                            <Text
+                              fontSize="xs"
+                              color="ink.500"
+                              mt="1"
+                              fontVariantNumeric="tabular-nums"
+                            >
+                              {documentoCliente(cliente)}
+                            </Text>
+                          </Box>
+                        </Flex>
                         <Badge
                           colorPalette={cliente.activo ? "success" : "red"}
                           variant="solid"
@@ -610,6 +667,17 @@ export function ClientesPage() {
                               "Sin teléfono"}
                           </Text>
                         </Flex>
+                        {cliente.ruc && (
+                          <Flex align="center" gap="2">
+                            <Hash
+                              size={15}
+                              color="var(--chakra-colors-ink-400)"
+                            />
+                            <Text fontSize="sm" fontVariantNumeric="tabular-nums">
+                              RUC {formatRuc(cliente.ruc)}
+                            </Text>
+                          </Flex>
+                        )}
                         <Flex align="center" gap="2">
                           <MapPin
                             size={15}
