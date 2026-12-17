@@ -282,7 +282,7 @@ export function ClienteForm({
 
     setValores({
       cedula: cliente.cedula ?? "",
-      ruc: formatearRuc(cliente.ruc ?? ""),
+      ruc: cliente.ruc ?? "",
       pasaporte: cliente.pasaporte ?? "",
       nombres: cliente.nombres ?? "",
       apellidos: cliente.apellidos ?? "",
