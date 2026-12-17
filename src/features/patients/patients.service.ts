@@ -7,7 +7,7 @@ import type {
   RespuestaPaginada,
 } from "@/types/dominio";
 
-export const PACIENTES_POR_PAGINA = 5;
+export const PACIENTES_POR_PAGINA = 10;
 
 export const urlFotoPaciente = urlDeArchivo;
 

@@ -15,7 +15,7 @@ Interfaz en español para una clínica veterinaria paraguaya. Consume la API en
 
 - `http` de `src/services/api.ts` (axios con `withCredentials`, refresh de sesión y normalización de errores). Los errores llegan como `ApiError` (`status`, `code`, `errors`, `errorDeCampo`).
 - React Query v5: una clave por dominio (`["clientes", { busqueda, pagina }]`), `placeholderData` para no parpadear e invalidación sólo de lo afectado.
-- Paginación fija de 5 filas: `POR_PAGINA = 5` en cada servicio y `porPagina` máximo 5 en el backend. La respuesta es `RespuestaPaginada<T>` (`items`, `total`, `pagina`, `porPagina`, `totalPaginas`).
+- Paginación fija de 5 filas en la mayoría de los listados (`POR_PAGINA = 5`) y `porPagina` máximo 10 en el backend. Los listados de Clientes y Pacientes usan 10 filas por página. La respuesta es `RespuestaPaginada<T>` (`items`, `total`, `pagina`, `porPagina`, `totalPaginas`).
 - Listados: `DataTable` con `cargando`, `Paginacion` y `useBusquedaDiferida` de `components/data/Paginacion`.
 - Exportaciones: se generan a mano con `jsPDF` (PDF) y `fflate` (XLSX). No hay librería de Excel; seguí el patrón de `*.export.ts`.
 
