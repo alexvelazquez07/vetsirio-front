@@ -647,9 +647,80 @@ export function PacienteForm({
     setTimeout(() => document.getElementById(ID_CAMPO.clienteId as string)?.focus(), 0);
   }
 
+  /**
+   * Controles escribibles del formulario, en el orden real del DOM.
+   * Se excluyen los hidden y deshabilitados para no enfocar algo invisible.
+   */
+  function controlesDelFormulario(formulario: HTMLFormElement): HTMLElement[] {
+    return Array.from(
+      formulario.querySelectorAll<HTMLElement>("input, select, textarea"),
+    ).filter(
+      (elemento) =>
+        (elemento as HTMLInputElement).type !== "hidden" &&
+        !elemento.hasAttribute("hidden") &&
+        !(elemento as HTMLInputElement).disabled,
+    );
+  }
+
+  /** Mueve el foco al control que sigue al recibido dentro del formulario. */
+  function enfocarSiguiente(
+    evento: React.KeyboardEvent<HTMLElement>,
+    campo: HTMLElement,
+  ) {
+    const formulario = campo.closest("form");
+
+    if (!formulario) return;
+
+    const controles = controlesDelFormulario(formulario);
+    const indice = controles.indexOf(campo);
+
+    if (indice === -1) return;
+
+    evento.preventDefault();
+    controles[indice + 1]?.focus();
+  }
+
+  /**
+   * Enter pasa al siguiente campo en lugar de enviar el formulario.
+   *
+   * Se define en el formulario (capture) y también en cada campo como respaldo.
+   * Se respeta el Enter del buscador de responsable cuando la lista está
+   * abierta y el de los textarea (salto de línea).
+   */
+  function alPresionarEnter(evento: React.KeyboardEvent<HTMLFormElement>) {
+    if (evento.key !== "Enter") return;
+
+    const objetivo = evento.target;
+
+    if (
+      !(objetivo instanceof HTMLInputElement) &&
+      !(objetivo instanceof HTMLSelectElement)
+    ) {
+      return;
+    }
+
+    // El combobox abierto consume Enter para elegir un cliente.
+    if (
+      objetivo.getAttribute("role") === "combobox" &&
+      objetivo.getAttribute("aria-expanded") === "true"
+    ) {
+      return;
+    }
+
+    enfocarSiguiente(evento, objetivo);
+  }
+
+  /** Versión directa del Enter para cada campo. */
+  function alPresionarEnterEnCampo(evento: React.KeyboardEvent<HTMLElement>) {
+    if (evento.key !== "Enter" || evento.defaultPrevented) return;
+    if (evento.nativeEvent.isComposing) return;
+    enfocarSiguiente(evento, evento.currentTarget);
+  }
+
   function teclasBuscador(evento: React.KeyboardEvent<HTMLInputElement>) {
     if (!mostrarLista) {
       if (evento.key === "ArrowDown") setListaAbierta(true);
+      if (evento.key === "Enter") alPresionarEnterEnCampo(evento);
       return;
     }
     if (evento.key === "ArrowDown") {
@@ -825,7 +896,12 @@ export function PacienteForm({
         onChange={(evento) => void subirFoto(evento.currentTarget.files?.[0])}
       />
 
-      <chakra.form id={formId} onSubmit={enviar} noValidate>
+      <chakra.form
+        id={formId}
+        onSubmit={enviar}
+        onKeyDownCapture={alPresionarEnter}
+        noValidate
+      >
         <Stack gap="3">
           {errorGeneral && (
             <Alert status="error" rounded="md">
@@ -882,6 +958,7 @@ export function PacienteForm({
                     placeholder="Mora"
                     value={valores.nombre}
                     onChange={(e) => cambiar("nombre", e.target.value)}
+                    onKeyDown={alPresionarEnterEnCampo}
                   />
                 </Campo>
 
@@ -898,6 +975,7 @@ export function PacienteForm({
                         onChange={(e) =>
                           cambiar("especieId", e.target.value ? Number(e.target.value) : null)
                         }
+                        onKeyDown={alPresionarEnterEnCampo}
                       >
                         <option value="">
                           {especies.isLoading ? "Cargando especies…" : "Seleccionar especie"}
@@ -929,6 +1007,7 @@ export function PacienteForm({
                     placeholder="Mestiza"
                     value={valores.raza}
                     onChange={(e) => cambiar("raza", e.target.value)}
+                    onKeyDown={alPresionarEnterEnCampo}
                   />
                 </Campo>
 
@@ -948,6 +1027,7 @@ export function PacienteForm({
                       cambiar("fechaNacimiento", e.target.value);
                       if (e.target.value) cambiar("edadAnios", "");
                     }}
+                    onKeyDown={alPresionarEnterEnCampo}
                   />
                 </Campo>
 
@@ -967,6 +1047,7 @@ export function PacienteForm({
                       cambiar("edadAnios", e.target.value);
                       if (e.target.value) cambiar("fechaNacimiento", "");
                     }}
+                    onKeyDown={alPresionarEnterEnCampo}
                   />
                 </Campo>
 
@@ -979,6 +1060,7 @@ export function PacienteForm({
                     placeholder="12.5"
                     value={valores.pesoKg}
                     onChange={(e) => cambiar("pesoKg", e.target.value)}
+                    onKeyDown={alPresionarEnterEnCampo}
                   />
                 </Campo>
 
@@ -988,6 +1070,7 @@ export function PacienteForm({
                     placeholder="Negra con mancha blanca"
                     value={valores.color}
                     onChange={(e) => cambiar("color", e.target.value)}
+                    onKeyDown={alPresionarEnterEnCampo}
                   />
                 </Campo>
               </Grid>
@@ -1192,6 +1275,7 @@ export function PacienteForm({
                     placeholder="985 112 000 123456"
                     value={valores.chipId}
                     onChange={(e) => cambiar("chipId", e.target.value)}
+                    onKeyDown={alPresionarEnterEnCampo}
                   />
                 </Campo>
 
