@@ -227,6 +227,7 @@ function CampoConIcono({
           {icono}
         </Box>
         <Input
+          id={id(campo)}
           ps="9"
           value={value}
           placeholder={placeholder}
@@ -311,21 +312,8 @@ export function ClienteForm({
   function validar(): Errores {
     const nuevos: Errores = {};
 
-    // Cada documento es opcional y se valida por su cuenta sólo si se cargó.
-    const documentos = [
-      { campo: "cedula" as const, etiqueta: "cédula", patron: /^\d{7,8}$/, largo: "7 u 8" },
-      { campo: "ruc" as const, etiqueta: "RUC", patron: /^\d{8,11}$/, largo: "8 a 11" },
-    ];
-
-    for (const { campo, etiqueta, patron, largo } of documentos) {
-      const valor = valores[campo].replace(/\D/g, "");
-
-      if (!valor) continue;
-
-      if (!patron.test(valor)) {
-        nuevos[campo] = `El ${etiqueta} tiene ${largo} dígitos.`;
-      }
-    }
+    // Cédula y RUC son opcionales y no tienen largo fijo: se acepta cualquier
+    // cantidad de dígitos que ingrese el usuario.
 
     if (valores.nombres.trim().length < 2) {
       nuevos.nombres = "Ingresá al menos el nombre.";
@@ -345,6 +333,45 @@ export function ClienteForm({
 
     setErrores(nuevos);
     return nuevos;
+  }
+
+  /**
+   * Enter pasa al siguiente campo en lugar de enviar el formulario.
+   *
+   * Se usa el orden real del DOM (`form.elements`) y no una lista de ids: así
+   * funciona igual si un campo se agrega o se reordena. El evento se captura
+   * antes de que llegue al input para que ningún componente interno lo frene.
+   *
+   * Se respeta el Enter del combobox de ciudad (CiudadInput lo usa para elegir
+   * una sugerencia) y el de las notas, donde Enter inserta un salto de línea.
+   */
+  function alPresionarEnter(evento: React.KeyboardEvent<HTMLFormElement>) {
+    if (evento.key !== "Enter") return;
+
+    const objetivo = evento.target;
+
+    if (!(objetivo instanceof HTMLInputElement)) return;
+
+    // El combobox abierto consume Enter para seleccionar la sugerencia.
+    if (
+      objetivo.getAttribute("role") === "combobox" &&
+      objetivo.getAttribute("aria-expanded") === "true"
+    ) {
+      return;
+    }
+
+    const controles = Array.from(evento.currentTarget.elements).filter(
+      (elemento): elemento is HTMLInputElement | HTMLTextAreaElement =>
+        elemento instanceof HTMLInputElement ||
+        elemento instanceof HTMLTextAreaElement,
+    );
+
+    const indice = controles.indexOf(objetivo);
+
+    if (indice === -1) return;
+
+    evento.preventDefault();
+    controles[indice + 1]?.focus();
   }
 
   function enviar(evento: React.FormEvent) {
@@ -375,7 +402,12 @@ export function ClienteForm({
   const pacientes = consultaCliente.data?.pacientes ?? [];
 
   return (
-    <chakra.form id={formId} onSubmit={enviar} noValidate>
+    <chakra.form
+      id={formId}
+      onSubmit={enviar}
+      onKeyDownCapture={alPresionarEnter}
+      noValidate
+    >
       <Stack gap="4">
         {errorGeneral && (
           <Alert status="error" rounded="md">
@@ -530,6 +562,7 @@ export function ClienteForm({
             <Grid templateColumns={{ base: "1fr", sm: "1fr 1fr" }} gap="5">
               <Box minW="0">
                 <CiudadInput
+                  id={id("ciudad")}
                   value={valores.ciudad}
                   onChange={(ciudad, departamento) => {
                     // El departamento se guarda como dato derivado para la API,
@@ -545,6 +578,7 @@ export function ClienteForm({
 
               <Campo campoId={id("barrio")} etiqueta="Barrio" error={error("barrio")}>
                 <Input
+                  id={id("barrio")}
                   placeholder="San Cristóbal"
                   value={valores.barrio}
                   onChange={(evento) => cambiar("barrio", evento.target.value)}
@@ -657,6 +691,7 @@ export function ClienteForm({
         >
           <Campo campoId={id("notas")} etiqueta="Notas internas" error={error("notas")}>
             <Textarea
+              id={id("notas")}
               rows={3}
               minH="6rem"
               maxH="12rem"
