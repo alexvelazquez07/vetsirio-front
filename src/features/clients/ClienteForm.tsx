@@ -84,14 +84,6 @@ const ORDEN_CAMPOS: (keyof ClienteFormValues)[] = [
 
 const id = (campo: string) => `cliente-${campo}`;
 
-function formatearRuc(valor: string): string {
-  const digitos = valor.replace(/\D/g, "");
-
-  if (digitos.length < 8 || digitos.length > 11) return digitos;
-
-  return `${digitos.slice(0, -1)}-${digitos.slice(-1)}`;
-}
-
 /* ───────────────────────────── Componentes de apoyo ───────────────────────────── */
 
 /** Tarjeta de sección: título con icono y los campos dentro. */
@@ -387,7 +379,7 @@ export function ClienteForm({
     onGuardar({
       ...valores,
       cedula: valores.cedula.replace(/\D/g, ""),
-      ruc: formatearRuc(valores.ruc),
+      ruc: valores.ruc.trim(),
       pasaporte: valores.pasaporte.replace(/[\s.-]/g, "").toUpperCase(),
       email: valores.email.trim().toLowerCase(),
       nombres: valores.nombres.trim(),
@@ -459,9 +451,8 @@ export function ClienteForm({
                 icono={<Hash size={16} />}
                 value={valores.ruc}
                 onChange={(valor) => cambiar("ruc", valor)}
-                onBlur={() => cambiar("ruc", formatearRuc(valores.ruc))}
                 error={error("ruc")}
-                ayuda="Opcional. Se agrega el guion antes del dígito verificador."
+                ayuda="Opcional. Se guarda tal como lo ingresás."
               />
             </Grid>
 
