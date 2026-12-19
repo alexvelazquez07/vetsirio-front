@@ -3,14 +3,17 @@ import {
   Badge,
   Box,
   Card,
+  EmptyState,
   Field,
   Flex,
   Grid,
   Input,
   Skeleton,
   Stack,
+  Tabs,
   Text,
   Textarea,
+  VStack,
   Wrap,
   chakra,
 } from "@chakra-ui/react";
@@ -21,11 +24,13 @@ import {
   Hash,
   Mail,
   MapPin,
+  Mars,
   MessageCircle,
   PawPrint,
   Phone,
   Receipt,
   StickyNote,
+  Venus,
 } from "lucide-react";
 import { useEffect, useState } from "react";
 import { useNavigate } from "react-router-dom";
@@ -251,6 +256,170 @@ function CampoConIcono({
   );
 }
 
+/* ───────────────────────────── Panel de mascotas ───────────────────────────── */
+
+type PacienteVinculado = NonNullable<
+  ReturnType<typeof useClienteDetalle>["data"]
+>["pacientes"][number];
+
+/** Contenido de la pestaña "Mascotas": tarjetas en grilla, visibles de un vistazo. */
+function PanelMascotas({
+  cliente,
+  cargando,
+  error,
+  pacientes,
+  onAbrir,
+}: {
+  cliente?: Cliente | null;
+  cargando: boolean;
+  error?: string | null;
+  pacientes: PacienteVinculado[];
+  onAbrir: (paciente: PacienteVinculado) => void;
+}) {
+  if (!cliente) {
+    return (
+      <EmptyState.Root size="sm" py="10">
+        <EmptyState.Content>
+          <EmptyState.Indicator>
+            <PawPrint />
+          </EmptyState.Indicator>
+          <VStack textAlign="center">
+            <EmptyState.Title>Primero guardá el cliente</EmptyState.Title>
+            <EmptyState.Description>
+              Después vas a poder vincular una o más mascotas desde el formulario
+              de Pacientes.
+            </EmptyState.Description>
+          </VStack>
+        </EmptyState.Content>
+      </EmptyState.Root>
+    );
+  }
+
+  if (cargando) {
+    return (
+      <Grid
+        templateColumns={{ base: "1fr", sm: "1fr 1fr" }}
+        gap="3"
+        role="status"
+        aria-label="Cargando mascotas"
+      >
+        <Skeleton h="28" borderRadius="xl" />
+        <Skeleton h="28" borderRadius="xl" />
+      </Grid>
+    );
+  }
+
+  if (error) {
+    return (
+      <Alert status="error" rounded="md">
+        No se pudieron cargar las mascotas: {error}
+      </Alert>
+    );
+  }
+
+  if (pacientes.length === 0) {
+    return (
+      <EmptyState.Root size="sm" py="10">
+        <EmptyState.Content>
+          <EmptyState.Indicator>
+            <PawPrint />
+          </EmptyState.Indicator>
+          <VStack textAlign="center">
+            <EmptyState.Title>Sin mascotas vinculadas</EmptyState.Title>
+            <EmptyState.Description>
+              Para asociar una, seleccioná este cliente como responsable en el
+              formulario de Pacientes.
+            </EmptyState.Description>
+          </VStack>
+        </EmptyState.Content>
+      </EmptyState.Root>
+    );
+  }
+
+  return (
+    <Stack gap="3">
+      <Text fontSize="sm" color="ink.600">
+        Responsable de{" "}
+        <chakra.span fontWeight="semibold" color="ink.900">
+          {pacientes.length} {pacientes.length === 1 ? "mascota" : "mascotas"}
+        </chakra.span>
+        . Tocá una para abrir su ficha.
+      </Text>
+
+      <Grid templateColumns={{ base: "1fr", sm: "1fr 1fr" }} gap="3">
+        {pacientes.map((paciente) => {
+          const detalle = [paciente.especie?.nombre, paciente.raza]
+            .filter(Boolean)
+            .join(" · ");
+
+          return (
+            <chakra.button
+              type="button"
+              key={paciente.id}
+              textAlign="left"
+              display="flex"
+              flexDirection="column"
+              gap="3"
+              p="4"
+              borderWidth="1px"
+              borderColor="ink.200"
+              borderRadius="xl"
+              bg="surface"
+              cursor="pointer"
+              transition="border-color 0.15s ease, box-shadow 0.15s ease"
+              _hover={{ borderColor: "brand.300", boxShadow: "sm" }}
+              _focusVisible={{
+                outline: "2px solid",
+                outlineColor: "brand.500",
+                outlineOffset: "2px",
+              }}
+              onClick={() => onAbrir(paciente)}
+              aria-label={`Abrir ficha de ${paciente.nombre} en Pacientes`}
+            >
+              <Flex align="center" gap="3" minW="0">
+                <Avatar.Root size="lg" colorPalette="brand" flexShrink={0}>
+                  <Avatar.Fallback>
+                    <PawPrint size={20} />
+                  </Avatar.Fallback>
+                </Avatar.Root>
+                <Box minW="0" flex="1">
+                  <Text fontSize="md" fontWeight="semibold" color="ink.900" truncate>
+                    {paciente.nombre}
+                  </Text>
+                  <Text fontSize="xs" color="ink.600" truncate>
+                    {detalle || "Especie o raza sin especificar"}
+                  </Text>
+                </Box>
+                <ChevronRight size={16} color="var(--chakra-colors-ink-400)" />
+              </Flex>
+
+              <Flex gap="1.5" wrap="wrap">
+                <Badge
+                  colorPalette={paciente.activo ? "success" : "gray"}
+                  variant="subtle"
+                  size="sm"
+                >
+                  {paciente.activo ? "Activo" : "Inactivo"}
+                </Badge>
+                {paciente.sexo && (
+                  <Badge variant="subtle" size="sm">
+                    {paciente.sexo === "macho" ? (
+                      <Mars size={12} />
+                    ) : (
+                      <Venus size={12} />
+                    )}
+                    {paciente.sexo === "macho" ? "Macho" : "Hembra"}
+                  </Badge>
+                )}
+              </Flex>
+            </chakra.button>
+          );
+        })}
+      </Grid>
+    </Stack>
+  );
+}
+
 /* ─────────────────────────────────── Formulario ─────────────────────────────────── */
 
 /**
@@ -280,12 +449,15 @@ export function ClienteForm({
 }) {
   const [valores, setValores] = useState<ClienteFormValues>(VALORES_INICIALES);
   const [errores, setErrores] = useState<Errores>({});
+  const [pestana, setPestana] = useState<"datos" | "mascotas">("datos");
   const consultaCliente = useClienteDetalle(cliente?.id);
   const navegar = useNavigate();
 
   // Carga los datos al cambiar de cliente: sin esto, editar un cliente y
   // cerrar sin guardar deja el formulario con los del anterior.
   useEffect(() => {
+    setPestana("datos");
+
     if (!cliente) {
       setValores(VALORES_INICIALES);
       setErrores({});
@@ -391,7 +563,10 @@ export function ClienteForm({
     const nuevos = validar();
     const primero = ORDEN_CAMPOS.find((campo) => nuevos[campo]);
     if (primero) {
-      document.getElementById(id(primero))?.focus();
+      // Los campos viven en la pestaña "Datos": si se envió desde "Mascotas",
+      // se vuelve a ella y se enfoca recién cuando el campo es visible.
+      setPestana("datos");
+      setTimeout(() => document.getElementById(id(primero))?.focus(), 0);
       return;
     }
 
@@ -472,6 +647,25 @@ export function ClienteForm({
                     {nombreCompleto || (cliente ? "Cliente sin nombre" : "Nuevo cliente")}
                   </Text>
 
+                  {cliente && pacientes.length > 0 && (
+                    <chakra.button
+                      type="button"
+                      mt="1.5"
+                      display="inline-flex"
+                      alignItems="center"
+                      gap="1.5"
+                      fontSize="xs"
+                      fontWeight="medium"
+                      color="brand.fg"
+                      onClick={() => setPestana("mascotas")}
+                      _hover={{ textDecoration: "underline" }}
+                    >
+                      <PawPrint size={13} />
+                      {pacientes.length}{" "}
+                      {pacientes.length === 1 ? "mascota" : "mascotas"}
+                    </chakra.button>
+                  )}
+
                   {hayResumen ? (
                     <Wrap gap="1.5" mt="1.5">
                       {cedula && (
@@ -515,6 +709,33 @@ export function ClienteForm({
           </Card.Body>
         </Card.Root>
 
+        <Tabs.Root
+          value={pestana}
+          onValueChange={(detalle) =>
+            setPestana(detalle.value === "mascotas" ? "mascotas" : "datos")
+          }
+          variant="line"
+          colorPalette="brand"
+          fitted
+        >
+          <Tabs.List mb="4">
+            <Tabs.Trigger value="datos">
+              <CircleUser size={16} />
+              Datos del cliente
+            </Tabs.Trigger>
+            <Tabs.Trigger value="mascotas">
+              <PawPrint size={16} />
+              Mascotas
+              {cliente && pacientes.length > 0 && (
+                <Badge colorPalette="brand" variant="subtle" size="sm">
+                  {pacientes.length}
+                </Badge>
+              )}
+            </Tabs.Trigger>
+          </Tabs.List>
+
+          <Tabs.Content value="datos" p="0">
+            <Stack gap="4">
         {/* ── Identificación ───────────────────────────────────────── */}
         <Seccion
           icono={CircleUser}
@@ -673,102 +894,6 @@ export function ClienteForm({
           </Stack>
         </Seccion>
 
-        {/* ── Mascotas vinculadas ──────────────────────────────────── */}
-        <Seccion
-          icono={PawPrint}
-          titulo="Mascotas vinculadas"
-          descripcion="Las mascotas de las que este cliente es responsable."
-          accesorio={
-            cliente && pacientes.length > 0 ? (
-              <Badge colorPalette="brand" variant="subtle" size="sm">
-                {pacientes.length} {pacientes.length === 1 ? "mascota" : "mascotas"}
-              </Badge>
-            ) : undefined
-          }
-        >
-          {cliente ? (
-            consultaCliente.isLoading ? (
-              <Stack gap="2" role="status" aria-label="Cargando mascotas">
-                <Skeleton h="14" borderRadius="lg" />
-                <Skeleton h="14" borderRadius="lg" />
-              </Stack>
-            ) : consultaCliente.isError ? (
-              <Alert status="error" rounded="md">
-                No se pudieron cargar las mascotas: {mensajeDeError(consultaCliente.error)}
-              </Alert>
-            ) : pacientes.length ? (
-              <Stack gap="2">
-                {pacientes.map((paciente) => (
-                  <chakra.button
-                    type="button"
-                    key={paciente.id}
-                    w="full"
-                    textAlign="left"
-                    display="flex"
-                    alignItems="center"
-                    gap="3"
-                    p="3"
-                    borderWidth="1px"
-                    borderColor="ink.200"
-                    borderRadius="lg"
-                    bg="surface"
-                    cursor="pointer"
-                    transition="border-color 0.15s ease, background 0.15s ease"
-                    _hover={{ borderColor: "brand.300", bg: "brand.subtle" }}
-                    _focusVisible={{
-                      outline: "2px solid",
-                      outlineColor: "brand.500",
-                      outlineOffset: "2px",
-                    }}
-                    onClick={() =>
-                      navegar(
-                        `/pacientes?busqueda=${encodeURIComponent(paciente.nombre)}&pacienteId=${paciente.id}`,
-                      )
-                    }
-                    aria-label={`Abrir ficha de ${paciente.nombre} en Pacientes`}
-                  >
-                    <Avatar.Root size="md" colorPalette="brand" flexShrink={0}>
-                      <Avatar.Fallback>
-                        <PawPrint size={18} />
-                      </Avatar.Fallback>
-                    </Avatar.Root>
-                    <Box minW="0" flex="1">
-                      <Text fontSize="sm" fontWeight="semibold" color="ink.900" truncate>
-                        {paciente.nombre}
-                      </Text>
-                      <Text fontSize="xs" color="ink.600" truncate>
-                        {[paciente.especie?.nombre, paciente.raza].filter(Boolean).join(" · ") ||
-                          "Especie o raza sin especificar"}
-                        {paciente.sexo
-                          ? ` · ${paciente.sexo === "macho" ? "Macho" : "Hembra"}`
-                          : ""}
-                      </Text>
-                    </Box>
-                    <Badge
-                      colorPalette={paciente.activo ? "success" : "gray"}
-                      variant="subtle"
-                      size="sm"
-                    >
-                      {paciente.activo ? "Activo" : "Inactivo"}
-                    </Badge>
-                    <ChevronRight size={16} color="var(--chakra-colors-ink-400)" />
-                  </chakra.button>
-                ))}
-              </Stack>
-            ) : (
-              <Alert status="info" rounded="md">
-                Este cliente todavía no tiene mascotas vinculadas. Para asociar una,
-                seleccioná este cliente como responsable en el formulario de Pacientes.
-              </Alert>
-            )
-          ) : (
-            <Alert status="info" rounded="md">
-              Guardá el cliente primero. Después podés vincular una o más mascotas
-              desde el formulario de Pacientes.
-            </Alert>
-          )}
-        </Seccion>
-
         {/* ── Notas ────────────────────────────────────────────────── */}
         <Seccion
           icono={StickyNote}
@@ -787,6 +912,28 @@ export function ClienteForm({
             />
           </Campo>
         </Seccion>
+
+            </Stack>
+          </Tabs.Content>
+
+          <Tabs.Content value="mascotas" p="0">
+            <PanelMascotas
+              cliente={cliente}
+              cargando={consultaCliente.isLoading}
+              error={
+                consultaCliente.isError
+                  ? mensajeDeError(consultaCliente.error)
+                  : null
+              }
+              pacientes={pacientes}
+              onAbrir={(paciente) =>
+                navegar(
+                  `/pacientes?busqueda=${encodeURIComponent(paciente.nombre)}&pacienteId=${paciente.id}`,
+                )
+              }
+            />
+          </Tabs.Content>
+        </Tabs.Root>
 
         {/* Sin pie de botones a propósito: <FormDialog> ya pone el "Registrar" y
             dispara este mismo formulario por `formId`. */}
