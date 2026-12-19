@@ -1,30 +1,47 @@
 import {
+  Avatar,
   Badge,
   Box,
   Button,
+  Card,
+  DataList,
+  EmptyState,
   Flex,
   Grid,
-  Spinner,
+  HStack,
+  IconButton,
+  Input,
+  Menu,
+  Portal,
+  SegmentGroup,
+  Skeleton,
+  Stack,
   Text,
+  VStack,
   chakra,
 } from "@chakra-ui/react";
 import type { ColumnDef } from "@tanstack/react-table";
 import {
   AlertTriangle,
   CheckCircle2,
+  ChevronDown,
+  Download,
   FileDown,
   FileSpreadsheet,
   Hash,
   LayoutGrid,
+  Mail,
   MapPin,
   Pencil,
   PawPrint,
   Phone,
   RotateCcw,
+  Search,
   Table2,
   Trash2,
   UserPlus,
   Users,
+  X,
 } from "lucide-react";
 import { useMemo, useState } from "react";
 
@@ -59,24 +76,368 @@ import {
   descargarClientesPdf,
 } from "./clientes.export";
 import { ClienteForm, type ClienteFormValues } from "./ClienteForm";
-import { iniciales } from "@/lib/formato";
 import type { Cliente } from "@/types/dominio";
 
+/* ───────────────────────────────── Utilidades ───────────────────────────────── */
+
+type Vista = "tabla" | "tarjetas";
+
+interface DocumentoVisible {
+  etiqueta: string;
+  valor: string;
+}
+
 /**
+ * Documentos que se muestran del cliente. Una persona puede tener cédula y RUC
+ * a la vez, así que se listan todos los cargados.
+ *
  * Los clientes dados de alta desde la agenda no tienen documento: guardan un
  * identificador provisional. Mostrarlo como "Cédula TMP…" confundiría a
- * recepción, así que en el listado se muestra que falta completarlo.
+ * recepción, así que en ese caso no se lista nada y la UI avisa que falta.
  */
-function documentoCliente(cliente: Cliente): string {
-  if (cliente.tipoDocumento === "temporal") return "Sin documento";
-  const etiqueta =
-    cliente.tipoDocumento === "ruc"
-      ? "RUC"
-      : cliente.tipoDocumento === "pasaporte"
-        ? "Pasaporte"
-        : "Cédula";
-  return `${etiqueta} ${cliente.documento}`;
+function documentosCliente(cliente: Cliente): DocumentoVisible[] {
+  if (cliente.tipoDocumento === "temporal") return [];
+
+  const documentos: DocumentoVisible[] = [];
+  if (cliente.cedula) documentos.push({ etiqueta: "C.I.", valor: cliente.cedula });
+  if (cliente.ruc) documentos.push({ etiqueta: "RUC", valor: cliente.ruc });
+  if (cliente.pasaporte)
+    documentos.push({ etiqueta: "Pasaporte", valor: cliente.pasaporte });
+
+  // Compatibilidad con registros que sólo traen tipo + documento.
+  if (documentos.length === 0 && cliente.documento) {
+    const etiqueta =
+      cliente.tipoDocumento === "ruc"
+        ? "RUC"
+        : cliente.tipoDocumento === "pasaporte"
+          ? "Pasaporte"
+          : "C.I.";
+    documentos.push({ etiqueta, valor: cliente.documento });
+  }
+
+  return documentos;
 }
+
+const iconoSuave = "var(--chakra-colors-ink-400)";
+
+/* ───────────────────────────── Componentes de apoyo ───────────────────────────── */
+
+function EstadoBadge({ activo }: { activo: boolean }) {
+  return (
+    <Badge
+      colorPalette={activo ? "success" : "gray"}
+      variant="subtle"
+      size="sm"
+      flexShrink={0}
+    >
+      <Box boxSize="1.5" borderRadius="full" bg="currentColor" aria-hidden="true" />
+      {activo ? "Activo" : "Inactivo"}
+    </Badge>
+  );
+}
+
+function DocumentosTexto({ cliente }: { cliente: Cliente }) {
+  const documentos = documentosCliente(cliente);
+
+  if (documentos.length === 0) {
+    return (
+      <Badge colorPalette="orange" variant="subtle" size="sm">
+        Sin documento
+      </Badge>
+    );
+  }
+
+  return (
+    <Stack gap="0.5">
+      {documentos.map((documento) => (
+        <Text
+          key={documento.etiqueta}
+          fontSize="sm"
+          color="ink.700"
+          fontVariantNumeric="tabular-nums"
+        >
+          <chakra.span color="ink.500" fontSize="xs" me="1.5">
+            {documento.etiqueta}
+          </chakra.span>
+          {documento.valor}
+        </Text>
+      ))}
+    </Stack>
+  );
+}
+
+/** Acciones visibles por cliente (tabla y tarjetas comparten las mismas). */
+function AccionesCliente({
+  cliente,
+  puedeEditar,
+  puedeCambiarEstado,
+  onEditar,
+  onCambiarEstado,
+}: {
+  cliente: Cliente;
+  puedeEditar: boolean;
+  puedeCambiarEstado: boolean;
+  onEditar: () => void;
+  onCambiarEstado: () => void;
+}) {
+  if (!puedeEditar && !puedeCambiarEstado) return null;
+
+  return (
+    <HStack gap="1" justify="flex-end">
+      {puedeEditar && (
+        <IconButton
+          variant="ghost"
+          size="sm"
+          color="ink.500"
+          _hover={{ bg: "brand.subtle", color: "brand.fg" }}
+          aria-label={`Editar ${cliente.nombreCompleto}`}
+          title="Editar"
+          onClick={(e: React.MouseEvent) => {
+            e.stopPropagation();
+            onEditar();
+          }}
+        >
+          <Pencil size={17} />
+        </IconButton>
+      )}
+
+      {puedeCambiarEstado && (
+        <IconButton
+          variant="ghost"
+          size="sm"
+          color="ink.500"
+          _hover={{
+            bg: cliente.activo ? "danger.subtle" : "success.subtle",
+            color: cliente.activo ? "danger.fg" : "success.fg",
+          }}
+          aria-label={
+            cliente.activo
+              ? `Desactivar ${cliente.nombreCompleto}`
+              : `Reactivar ${cliente.nombreCompleto}`
+          }
+          title={cliente.activo ? "Desactivar" : "Reactivar"}
+          onClick={(e: React.MouseEvent) => {
+            e.stopPropagation();
+            onCambiarEstado();
+          }}
+        >
+          {cliente.activo ? <Trash2 size={17} /> : <RotateCcw size={17} />}
+        </IconButton>
+      )}
+    </HStack>
+  );
+}
+
+function MascotasBadge({ cantidad }: { cantidad: number }) {
+  return (
+    <Badge colorPalette={cantidad > 0 ? "brand" : "gray"} variant="subtle" size="sm">
+      <PawPrint size={12} />
+      {cantidad}
+    </Badge>
+  );
+}
+
+function TarjetaCliente({
+  cliente,
+  puedeEditar,
+  puedeCambiarEstado,
+  onEditar,
+  onCambiarEstado,
+}: {
+  cliente: Cliente;
+  puedeEditar: boolean;
+  puedeCambiarEstado: boolean;
+  onEditar: () => void;
+  onCambiarEstado: () => void;
+}) {
+  const documentos = documentosCliente(cliente);
+  const ubicacion = [cliente.ciudad, cliente.barrio].filter(Boolean).join(", ");
+
+  return (
+    <Card.Root
+      variant="outline"
+      size="sm"
+      bg={cliente.activo ? "surface" : "ink.50"}
+      borderColor="ink.200"
+      borderRadius="xl"
+      transition="border-color 0.15s ease, box-shadow 0.15s ease"
+      _hover={{ borderColor: "brand.300", boxShadow: "sm" }}
+    >
+      <Card.Body gap="4">
+        <Flex align="flex-start" justify="space-between" gap="3">
+          <Flex align="center" gap="3" minW="0" flex="1">
+            <Avatar.Root
+              size="md"
+              colorPalette={cliente.activo ? "brand" : "gray"}
+              flexShrink={0}
+            >
+              <Avatar.Fallback name={cliente.nombreCompleto} />
+            </Avatar.Root>
+
+            <Box minW="0" flex="1">
+              <chakra.button
+                type="button"
+                display="block"
+                maxW="full"
+                textAlign="left"
+                fontWeight="semibold"
+                color="ink.900"
+                lineHeight="1.4"
+                truncate
+                onClick={onEditar}
+                disabled={!puedeEditar}
+                cursor={puedeEditar ? "pointer" : "default"}
+                _hover={puedeEditar ? { color: "brand.fg" } : undefined}
+              >
+                {cliente.nombreCompleto}
+              </chakra.button>
+              {cliente.razonSocial && (
+                <Text fontSize="xs" color="ink.500" truncate>
+                  {cliente.razonSocial}
+                </Text>
+              )}
+            </Box>
+          </Flex>
+
+          <EstadoBadge activo={cliente.activo} />
+        </Flex>
+
+        <DataList.Root orientation="horizontal" size="sm" gap="2.5">
+          <DataList.Item>
+            <DataList.ItemLabel display="flex" alignItems="center" gap="1.5" minW="7rem">
+              <Hash size={14} color={iconoSuave} />
+              Documento
+            </DataList.ItemLabel>
+            <DataList.ItemValue>
+              {documentos.length ? (
+                <Stack gap="0.5">
+                  {documentos.map((documento) => (
+                    <chakra.span
+                      key={documento.etiqueta}
+                      fontVariantNumeric="tabular-nums"
+                    >
+                      {documento.etiqueta} {documento.valor}
+                    </chakra.span>
+                  ))}
+                </Stack>
+              ) : (
+                <chakra.span color="orange.600">Sin documento</chakra.span>
+              )}
+            </DataList.ItemValue>
+          </DataList.Item>
+
+          <DataList.Item>
+            <DataList.ItemLabel display="flex" alignItems="center" gap="1.5" minW="7rem">
+              <Phone size={14} color={iconoSuave} />
+              Teléfono
+            </DataList.ItemLabel>
+            <DataList.ItemValue fontVariantNumeric="tabular-nums">
+              {cliente.telefono ?? cliente.whatsapp ?? "—"}
+            </DataList.ItemValue>
+          </DataList.Item>
+
+          <DataList.Item>
+            <DataList.ItemLabel display="flex" alignItems="center" gap="1.5" minW="7rem">
+              <Mail size={14} color={iconoSuave} />
+              Correo
+            </DataList.ItemLabel>
+            <DataList.ItemValue minW="0" wordBreak="break-all">
+              {cliente.email ?? "—"}
+            </DataList.ItemValue>
+          </DataList.Item>
+
+          <DataList.Item>
+            <DataList.ItemLabel display="flex" alignItems="center" gap="1.5" minW="7rem">
+              <MapPin size={14} color={iconoSuave} />
+              Ubicación
+            </DataList.ItemLabel>
+            <DataList.ItemValue>{ubicacion || "—"}</DataList.ItemValue>
+          </DataList.Item>
+        </DataList.Root>
+      </Card.Body>
+
+      <Card.Footer
+        justifyContent="space-between"
+        alignItems="center"
+        borderTopWidth="1px"
+        borderColor="ink.100"
+        pt="3"
+      >
+        <HStack gap="2">
+          <MascotasBadge cantidad={cliente._count?.pacientes ?? 0} />
+          <Text fontSize="xs" color="ink.500">
+            {(cliente._count?.pacientes ?? 0) === 1 ? "mascota" : "mascotas"}
+          </Text>
+        </HStack>
+
+        <AccionesCliente
+          cliente={cliente}
+          puedeEditar={puedeEditar}
+          puedeCambiarEstado={puedeCambiarEstado}
+          onEditar={onEditar}
+          onCambiarEstado={onCambiarEstado}
+        />
+      </Card.Footer>
+    </Card.Root>
+  );
+}
+
+function TarjetaEsqueleto() {
+  return (
+    <Card.Root variant="outline" size="sm" borderColor="ink.200" borderRadius="xl">
+      <Card.Body gap="4">
+        <Flex align="center" gap="3">
+          <Skeleton boxSize="10" borderRadius="full" />
+          <Stack gap="2" flex="1">
+            <Skeleton h="4" w="60%" />
+            <Skeleton h="3" w="35%" />
+          </Stack>
+        </Flex>
+        <Stack gap="2.5">
+          <Skeleton h="3.5" />
+          <Skeleton h="3.5" w="80%" />
+          <Skeleton h="3.5" w="65%" />
+        </Stack>
+      </Card.Body>
+    </Card.Root>
+  );
+}
+
+function SinClientes({
+  hayBusqueda,
+  onCrear,
+}: {
+  hayBusqueda: boolean;
+  onCrear?: () => void;
+}) {
+  return (
+    <EmptyState.Root py="16">
+      <EmptyState.Content>
+        <EmptyState.Indicator>
+          <Users />
+        </EmptyState.Indicator>
+        <VStack textAlign="center">
+          <EmptyState.Title>
+            {hayBusqueda ? "Sin resultados" : "Todavía no hay clientes"}
+          </EmptyState.Title>
+          <EmptyState.Description>
+            {hayBusqueda
+              ? "Probá con otro nombre, documento o teléfono."
+              : "Registrá al primer dueño de mascota para empezar a agendar consultas."}
+          </EmptyState.Description>
+        </VStack>
+        {!hayBusqueda && onCrear && (
+          <Button colorPalette="brand" size="sm" onClick={onCrear}>
+            <UserPlus size={16} />
+            Nuevo cliente
+          </Button>
+        )}
+      </EmptyState.Content>
+    </EmptyState.Root>
+  );
+}
+
+/* ─────────────────────────────────── Página ─────────────────────────────────── */
 
 export function ClientesPage() {
   const { puede } = useAuth();
@@ -85,7 +446,7 @@ export function ClientesPage() {
   const [exportando, setExportando] = useState<"excel" | "pdf" | null>(null);
   const [clienteCambioEstado, setClienteCambioEstado] =
     useState<Cliente | null>(null);
-  const [vista, setVista] = useState<"tabla" | "tarjetas">("tabla");
+  const [vista, setVista] = useState<Vista>("tabla");
   const { texto, setTexto, busqueda } = useBusquedaDiferida();
 
   const dialogo = useDialogo();
@@ -95,6 +456,11 @@ export function ClientesPage() {
   const actualizar = useActualizarCliente();
   const desactivar = useDesactivarCliente();
   const reactivar = useReactivarCliente();
+
+  const puedeCrear = puede("clientes.crear");
+  const puedeEditar = puede("clientes.editar");
+  const puedeCambiarEstado = puede("clientes.eliminar");
+  const cambiandoEstado = desactivar.isPending || reactivar.isPending;
 
   const clienteEditando = useMemo<Cliente | null>(() => {
     if (!dialogo.editando) return null;
@@ -138,18 +504,6 @@ export function ClientesPage() {
 
         dialogo.cerrar();
         if (!esEdicion) setPagina(1);
-
-        // SiVEN la página quedó vacía tras filtrar y borramos el último
-        // elemento de la última página, hay que volver atrás: si no, el
-        // usuario ve una lista vacía sin saber por qué.
-        if (
-          esEdicion &&
-          consulta.data &&
-          consulta.data.items.length === 1 &&
-          pagina > 1
-        ) {
-          setPagina(pagina - 1);
-        }
       })
       .catch((error) => {
         // El error se muestra adentro del diálogo; acá sólo se evita que
@@ -216,22 +570,14 @@ export function ClientesPage() {
           const cliente = row.original;
 
           return (
-            <Flex align="center" gap="3">
-              <Flex
-                align="center"
-                justify="center"
-                w="9"
-                h="9"
-                borderRadius="full"
-                bg={cliente.activo ? "brand.subtle" : "ink.100"}
-                color={cliente.activo ? "brand.fg" : "ink.500"}
-                fontSize="xs"
-                fontWeight="bold"
+            <Flex align="center" gap="3" minW="0">
+              <Avatar.Root
+                size="sm"
+                colorPalette={cliente.activo ? "brand" : "gray"}
                 flexShrink={0}
-                aria-hidden="true"
               >
-                {iniciales(cliente.nombreCompleto)}
-              </Flex>
+                <Avatar.Fallback name={cliente.nombreCompleto} />
+              </Avatar.Root>
               <Box minW="0">
                 <chakra.span
                   fontWeight="semibold"
@@ -240,43 +586,45 @@ export function ClientesPage() {
                 >
                   {cliente.nombreCompleto}
                 </chakra.span>
-                <chakra.span
-                  display="block"
-                  fontSize="xs"
-                  color="ink.500"
-                  fontVariantNumeric="tabular-nums"
-                >
-                  {documentoCliente(cliente)}
-                </chakra.span>
+                {cliente.razonSocial && (
+                  <chakra.span display="block" fontSize="xs" color="ink.500">
+                    {cliente.razonSocial}
+                  </chakra.span>
+                )}
               </Box>
             </Flex>
           );
         },
       },
       {
-        accessorKey: "ruc",
-        header: "RUC",
-        cell: ({ row }) => (
-          <chakra.span
-            fontSize="sm"
-            color={row.original.ruc ? "ink.700" : "ink.400"}
-            fontVariantNumeric="tabular-nums"
-          >
-            {row.original.ruc ?? "—"}
-          </chakra.span>
-        ),
+        id: "documentos",
+        header: "Documentos",
+        cell: ({ row }) => <DocumentosTexto cliente={row.original} />,
       },
       {
         accessorKey: "telefono",
-        header: "Teléfono",
-        cell: ({ row }) => (
-          <Flex align="center" gap="1.5" color="ink.700">
-            <Phone size={13} color="var(--chakra-colors-ink-400)" />
-            <chakra.span fontVariantNumeric="tabular-nums" fontSize="sm">
-              {row.original.telefono ?? row.original.whatsapp ?? "—"}
-            </chakra.span>
-          </Flex>
-        ),
+        header: "Contacto",
+        cell: ({ row }) => {
+          const cliente = row.original;
+          const telefono = cliente.telefono ?? cliente.whatsapp;
+
+          return (
+            <Stack gap="0.5">
+              <Flex align="center" gap="1.5" color="ink.700">
+                <Phone size={13} color={iconoSuave} />
+                <chakra.span fontVariantNumeric="tabular-nums" fontSize="sm">
+                  {telefono ?? "—"}
+                </chakra.span>
+              </Flex>
+              {cliente.email && (
+                <Flex align="center" gap="1.5" color="ink.500">
+                  <Mail size={13} color={iconoSuave} />
+                  <chakra.span fontSize="xs">{cliente.email}</chakra.span>
+                </Flex>
+              )}
+            </Stack>
+          );
+        },
       },
       {
         accessorKey: "ciudad",
@@ -298,96 +646,42 @@ export function ClientesPage() {
         id: "mascotas",
         header: "Mascotas",
         align: "center",
-        cell: ({ row }) => {
-          const cantidad = row.original._count?.pacientes ?? 0;
-
-          return (
-            <Badge
-              colorPalette={cantidad > 0 ? "brand" : "gray"}
-              variant="subtle"
-              size="sm"
-            >
-              {cantidad}
-            </Badge>
-          );
-        },
+        cell: ({ row }) => (
+          <MascotasBadge cantidad={row.original._count?.pacientes ?? 0} />
+        ),
       },
       {
         id: "estado",
         header: "Estado",
-        cell: ({ row }) =>
-          row.original.activo ? (
-            <Badge colorPalette="success" variant="solid" size="sm">
-              Activo
-            </Badge>
-          ) : (
-            <Badge colorPalette="red" variant="solid" size="sm">
-              Inactivo
-            </Badge>
-          ),
+        cell: ({ row }) => <EstadoBadge activo={row.original.activo} />,
       },
       {
         id: "acciones",
-        header: "",
+        header: "Acciones",
         meta: { align: "right" },
         enableSorting: false,
         cell: ({ row }) => (
-          <Flex justify="flex-end" gap="1">
-            {puede("clientes.editar") && (
-              <chakra.button
-                type="button"
-                onClick={(e: React.MouseEvent) => {
-                  e.stopPropagation();
-                  dialogo.abrirEditar(row.original.id);
-                }}
-                p="1.5"
-                borderRadius="md"
-                color="ink.500"
-                _hover={{ bg: "ink.100", color: "brand.fg" }}
-                aria-label={`Editar ${row.original.nombreCompleto}`}
-                title="Editar"
-              >
-                <Pencil size={16} />
-              </chakra.button>
-            )}
-
-            {puede("clientes.eliminar") && (
-              <chakra.button
-                type="button"
-                onClick={(e: React.MouseEvent) => {
-                  e.stopPropagation();
-                  setClienteCambioEstado(row.original);
-                }}
-                p="1.5"
-                borderRadius="md"
-                color="ink.500"
-                _hover={{
-                  bg: row.original.activo ? "danger.subtle" : "success.subtle",
-                  color: row.original.activo ? "danger.600" : "success.600",
-                }}
-                aria-label={
-                  row.original.activo
-                    ? `Desactivar ${row.original.nombreCompleto}`
-                    : `Reactivar ${row.original.nombreCompleto}`
-                }
-                title={row.original.activo ? "Desactivar" : "Reactivar"}
-              >
-                {row.original.activo ? (
-                  <Trash2 size={16} />
-                ) : (
-                  <RotateCcw size={16} />
-                )}
-              </chakra.button>
-            )}
+          <Flex justify="flex-end">
+            <AccionesCliente
+              cliente={row.original}
+              puedeEditar={puedeEditar}
+              puedeCambiarEstado={puedeCambiarEstado}
+              onEditar={() => dialogo.abrirEditar(row.original.id)}
+              onCambiarEstado={() => setClienteCambioEstado(row.original)}
+            />
           </Flex>
         ),
       },
     ],
-    // dialogo.abrirEditar y confirmarBaja cambian en cada render; incluirlos
-    // evita recrear las columnas y perder el foco del buscador en cada tecla.
+    // dialogo.abrirEditar cambia en cada render; incluirlo recrearía las
+    // columnas y perdería el foco del buscador en cada tecla.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-    [puede, desactivar, reactivar],
+    [puedeEditar, puedeCambiarEstado],
   );
+
+  const hayBusqueda = busqueda.trim().length > 0;
+  const cargando = consulta.isLoading || consulta.isFetching;
+  const items = consulta.data?.items ?? [];
 
   const accionesListado = (
     <Flex
@@ -396,7 +690,7 @@ export function ClientesPage() {
       align={{ base: "stretch", lg: "center" }}
       wrap="wrap"
     >
-      <Flex position="relative" flex="1" minW={{ base: "full", lg: "28rem" }}>
+      <Box position="relative" flex="1" minW={{ base: "full", lg: "24rem" }}>
         <Box
           position="absolute"
           left="3"
@@ -404,87 +698,109 @@ export function ClientesPage() {
           transform="translateY(-50%)"
           color="ink.400"
           pointerEvents="none"
+          zIndex="1"
+          aria-hidden="true"
         >
-          <Users size={16} />
+          <Search size={16} />
         </Box>
-        <chakra.input
+        <Input
           value={texto}
           onChange={(e: React.ChangeEvent<HTMLInputElement>) => {
             setTexto(e.target.value);
             setPagina(1);
           }}
           placeholder="Buscar por nombre, documento, teléfono…"
-          pl="9"
-          h="10"
-          w="full"
+          aria-label="Buscar clientes"
+          ps="9"
+          pe="9"
           bg="surface"
         />
-      </Flex>
+        {texto && (
+          <IconButton
+            variant="ghost"
+            size="xs"
+            position="absolute"
+            right="2"
+            top="50%"
+            transform="translateY(-50%)"
+            color="ink.500"
+            aria-label="Limpiar búsqueda"
+            onClick={() => {
+              setTexto("");
+              setPagina(1);
+            }}
+          >
+            <X size={14} />
+          </IconButton>
+        )}
+      </Box>
 
       <Flex
-        gap="2"
+        gap="3"
         ml={{ base: "0", lg: "auto" }}
         w={{ base: "full", lg: "auto" }}
+        align="center"
+        justify={{ base: "space-between", lg: "flex-end" }}
       >
-        <Button
-          variant="outline"
-          size="sm"
-          flex={{ base: "1", lg: "initial" }}
-          disabled={exportando !== null || consulta.data?.total === 0}
-          loading={exportando === "excel"}
-          loadingText="Preparando…"
-          onClick={() => void exportarClientes("excel")}
-        >
-          <FileSpreadsheet size={16} />
-          Excel
-        </Button>
-        <Button
-          variant="outline"
-          size="sm"
-          flex={{ base: "1", lg: "initial" }}
-          disabled={exportando !== null || consulta.data?.total === 0}
-          loading={exportando === "pdf"}
-          loadingText="Preparando…"
-          onClick={() => void exportarClientes("pdf")}
-        >
-          <FileDown size={16} />
-          PDF
-        </Button>
-      </Flex>
+        <Menu.Root positioning={{ placement: "bottom-end" }}>
+          <Menu.Trigger asChild>
+            <Button
+              variant="outline"
+              size="sm"
+              disabled={exportando !== null || consulta.data?.total === 0}
+              loading={exportando !== null}
+              loadingText="Preparando…"
+            >
+              <Download size={16} />
+              Exportar
+              <ChevronDown size={14} />
+            </Button>
+          </Menu.Trigger>
+          <Portal>
+            <Menu.Positioner>
+              <Menu.Content minW="12rem">
+                <Menu.Item value="excel" onClick={() => void exportarClientes("excel")}>
+                  <FileSpreadsheet size={15} />
+                  <Box flex="1">Excel (.xlsx)</Box>
+                </Menu.Item>
+                <Menu.Item value="pdf" onClick={() => void exportarClientes("pdf")}>
+                  <FileDown size={15} />
+                  <Box flex="1">PDF</Box>
+                </Menu.Item>
+              </Menu.Content>
+            </Menu.Positioner>
+          </Portal>
+        </Menu.Root>
 
-      <Flex
-        gap="1"
-        p="1"
-        borderWidth="1px"
-        borderColor="ink.200"
-        borderRadius="md"
-        bg="ink.50"
-        w={{ base: "full", lg: "auto" }}
-      >
-        <Button
-          type="button"
+        <SegmentGroup.Root
           size="sm"
-          variant={vista === "tabla" ? "solid" : "ghost"}
-          colorPalette={vista === "tabla" ? "brand" : "gray"}
-          flex={{ base: "1", lg: "initial" }}
-          aria-pressed={vista === "tabla"}
-          onClick={() => setVista("tabla")}
+          value={vista}
+          onValueChange={(detalle) => setVista((detalle.value as Vista) ?? "tabla")}
         >
-          <Table2 size={16} />
-          Tabla
-        </Button>
-        <Button
-          type="button"
-          size="sm"
-          variant={vista === "tarjetas" ? "solid" : "ghost"}
-          colorPalette={vista === "tarjetas" ? "brand" : "gray"}
-          flex={{ base: "1", lg: "initial" }}
-          aria-pressed={vista === "tarjetas"}
-          onClick={() => setVista("tarjetas")}
-        >
-          <LayoutGrid size={16} />
-          Tarjetas
-        </Button>
+          <SegmentGroup.Indicator />
+          <SegmentGroup.Items
+            items={[
+              {
+                value: "tabla",
+                label: (
+                  <HStack gap="1.5">
+                    <Table2 size={15} />
+                    Tabla
+                  </HStack>
+                ),
+              },
+              {
+                value: "tarjetas",
+                label: (
+                  <HStack gap="1.5">
+                    <LayoutGrid size={15} />
+                    Tarjetas
+                  </HStack>
+                ),
+              },
+            ]}
+          />
+        </SegmentGroup.Root>
       </Flex>
     </Flex>
   );
@@ -495,12 +811,10 @@ export function ClientesPage() {
         titulo="Clientes"
         descripcion="Dueños de las mascotas que atiende tu veterinaria."
         acciones={
-          puede("clientes.crear") ? (
+          puedeCrear ? (
             <Button colorPalette="brand" onClick={dialogo.abrirCrear}>
-              <Flex align="center" gap="2">
-                <UserPlus size={17} />
-                <chakra.span>Nuevo cliente</chakra.span>
-              </Flex>
+              <UserPlus size={17} />
+              Nuevo cliente
             </Button>
           ) : null
         }
@@ -509,17 +823,15 @@ export function ClientesPage() {
       <Panel flush>
         {vista === "tabla" ? (
           <DataTable
-            data={consulta.data?.items ?? []}
+            data={items}
             columns={columnas}
-            cargando={consulta.isLoading || consulta.isFetching}
+            cargando={cargando}
             claveFila={(fila) => fila.id}
-            hayBusqueda={busqueda.trim().length > 0}
+            hayBusqueda={hayBusqueda}
             vacioTitulo="Todavía no hay clientes"
             vacioDetalle="Registrá al primer dueño de mascota para empezar a agendar consultas."
             onFilaClick={(fila) =>
-              puede("clientes.editar")
-                ? dialogo.abrirEditar(fila.id)
-                : undefined
+              puedeEditar ? dialogo.abrirEditar(fila.id) : undefined
             }
             acciones={accionesListado}
           />
@@ -536,39 +848,27 @@ export function ClientesPage() {
               {accionesListado}
             </Flex>
 
-            {consulta.isLoading || consulta.isFetching ? (
-              <Flex
-                align="center"
-                justify="center"
-                py="16"
-                direction="column"
-                gap="3"
+            {cargando ? (
+              <Grid
+                templateColumns={{
+                  base: "minmax(0, 1fr)",
+                  md: "repeat(2, minmax(0, 1fr))",
+                  xl: "repeat(3, minmax(0, 1fr))",
+                }}
+                gap="4"
+                p="4"
+                role="status"
+                aria-label="Cargando clientes"
               >
-                <Spinner size="lg" color="brand.500" />
-                <Text fontSize="sm" color="ink.500">
-                  Cargando…
-                </Text>
-              </Flex>
-            ) : (consulta.data?.items.length ?? 0) === 0 ? (
-              <Flex
-                align="center"
-                justify="center"
-                py="16"
-                px="4"
-                direction="column"
-                gap="2"
-              >
-                <Text fontWeight="semibold" color="ink.800">
-                  {busqueda.trim()
-                    ? "Sin resultados"
-                    : "Todavía no hay clientes"}
-                </Text>
-                <Text fontSize="sm" color="ink.500" textAlign="center">
-                  {busqueda.trim()
-                    ? "Probá con otro término de búsqueda o quitá los filtros."
-                    : "Registrá al primer dueño de mascota para empezar a agendar consultas."}
-                </Text>
-              </Flex>
+                {Array.from({ length: 6 }, (_, i) => (
+                  <TarjetaEsqueleto key={i} />
+                ))}
+              </Grid>
+            ) : items.length === 0 ? (
+              <SinClientes
+                hayBusqueda={hayBusqueda}
+                onCrear={puedeCrear ? dialogo.abrirCrear : undefined}
+              />
             ) : (
               <Grid
                 templateColumns={{
@@ -579,188 +879,16 @@ export function ClientesPage() {
                 gap="4"
                 p="4"
               >
-                {consulta.data?.items.map((cliente) => {
-                  const cantidadMascotas = cliente._count?.pacientes ?? 0;
-
-                  return (
-                    <Box
-                      key={cliente.id}
-                      borderWidth="1px"
-                      borderColor={cliente.activo ? "ink.200" : "danger.emphasized"}
-                      borderRadius="lg"
-                      p="4"
-                      bg={cliente.activo ? "surface" : "danger.subtle"}
-                      transition="box-shadow 0.15s ease, border-color 0.15s ease"
-                      _hover={{
-                        borderColor: cliente.activo ? "brand.300" : "red.300",
-                        boxShadow: "sm",
-                      }}
-                    >
-                      <Flex align="flex-start" justify="space-between" gap="3">
-                        <Flex align="center" gap="3" minW="0" flex="1">
-                          <Flex
-                            align="center"
-                            justify="center"
-                            w="10"
-                            h="10"
-                            borderRadius="full"
-                            bg={cliente.activo ? "brand.subtle" : "ink.100"}
-                            color={cliente.activo ? "brand.fg" : "ink.500"}
-                            fontSize="xs"
-                            fontWeight="bold"
-                            flexShrink={0}
-                            aria-hidden="true"
-                          >
-                            {iniciales(cliente.nombreCompleto)}
-                          </Flex>
-                          <Box minW="0" flex="1">
-                            <chakra.button
-                              type="button"
-                              textAlign="left"
-                              fontWeight="semibold"
-                              color="ink.900"
-                              lineHeight="1.4"
-                              onClick={() => {
-                                if (puede("clientes.editar"))
-                                  dialogo.abrirEditar(cliente.id);
-                              }}
-                              cursor={
-                                puede("clientes.editar") ? "pointer" : "default"
-                              }
-                              _hover={
-                                puede("clientes.editar")
-                                  ? { color: "brand.fg" }
-                                  : undefined
-                              }
-                            >
-                              {cliente.nombreCompleto}
-                            </chakra.button>
-                            <Text
-                              fontSize="xs"
-                              color="ink.500"
-                              mt="1"
-                              fontVariantNumeric="tabular-nums"
-                            >
-                              {documentoCliente(cliente)}
-                            </Text>
-                          </Box>
-                        </Flex>
-                        <Badge
-                          colorPalette={cliente.activo ? "success" : "red"}
-                          variant="solid"
-                          size="sm"
-                          flexShrink={0}
-                        >
-                          {cliente.activo ? "Activo" : "Inactivo"}
-                        </Badge>
-                      </Flex>
-
-                      <Flex direction="column" gap="2.5" mt="4" color="ink.700">
-                        <Flex align="center" gap="2">
-                          <Phone
-                            size={15}
-                            color="var(--chakra-colors-ink-400)"
-                          />
-                          <Text fontSize="sm">
-                            {cliente.telefono ??
-                              cliente.whatsapp ??
-                              "Sin teléfono"}
-                          </Text>
-                        </Flex>
-                        {cliente.ruc && (
-                          <Flex align="center" gap="2">
-                            <Hash
-                              size={15}
-                              color="var(--chakra-colors-ink-400)"
-                            />
-                            <Text fontSize="sm" fontVariantNumeric="tabular-nums">
-                              RUC {cliente.ruc}
-                            </Text>
-                          </Flex>
-                        )}
-                        <Flex align="center" gap="2">
-                          <MapPin
-                            size={15}
-                            color="var(--chakra-colors-ink-400)"
-                          />
-                          <Text fontSize="sm">
-                            {[cliente.ciudad, cliente.barrio]
-                              .filter(Boolean)
-                              .join(", ") || "Sin ubicación"}
-                          </Text>
-                        </Flex>
-                        <Flex align="center" gap="2">
-                          <PawPrint
-                            size={15}
-                            color="var(--chakra-colors-ink-400)"
-                          />
-                          <Text fontSize="sm">
-                            {cantidadMascotas}{" "}
-                            {cantidadMascotas === 1 ? "mascota" : "mascotas"}
-                          </Text>
-                        </Flex>
-                      </Flex>
-
-                      {(puede("clientes.editar") ||
-                        puede("clientes.eliminar")) && (
-                        <Flex
-                          justify="flex-end"
-                          gap="1"
-                          mt="3"
-                          pt="3"
-                          borderTopWidth="1px"
-                          borderColor="ink.100"
-                        >
-                          {puede("clientes.editar") && (
-                            <chakra.button
-                              type="button"
-                              onClick={() => dialogo.abrirEditar(cliente.id)}
-                              p="1.5"
-                              borderRadius="md"
-                              color="ink.500"
-                              _hover={{ bg: "ink.100", color: "brand.fg" }}
-                              aria-label={`Editar ${cliente.nombreCompleto}`}
-                              title="Editar"
-                            >
-                              <Pencil size={16} />
-                            </chakra.button>
-                          )}
-                          {puede("clientes.eliminar") && (
-                            <chakra.button
-                              type="button"
-                              onClick={() => setClienteCambioEstado(cliente)}
-                              p="1.5"
-                              borderRadius="md"
-                              color="ink.500"
-                              _hover={{
-                                bg: cliente.activo
-                                  ? "danger.subtle"
-                                  : "success.subtle",
-                                color: cliente.activo
-                                  ? "danger.600"
-                                  : "success.600",
-                              }}
-                              aria-label={
-                                cliente.activo
-                                  ? `Desactivar ${cliente.nombreCompleto}`
-                                  : `Reactivar ${cliente.nombreCompleto}`
-                              }
-                              title={
-                                cliente.activo ? "Desactivar" : "Reactivar"
-                              }
-                            >
-                              {cliente.activo ? (
-                                <Trash2 size={16} />
-                              ) : (
-                                <RotateCcw size={16} />
-                              )}
-                            </chakra.button>
-                          )}
-                        </Flex>
-                      )}
-                    </Box>
-                  );
-                })}
+                {items.map((cliente) => (
+                  <TarjetaCliente
+                    key={cliente.id}
+                    cliente={cliente}
+                    puedeEditar={puedeEditar}
+                    puedeCambiarEstado={puedeCambiarEstado}
+                    onEditar={() => dialogo.abrirEditar(cliente.id)}
+                    onCambiarEstado={() => setClienteCambioEstado(cliente)}
+                  />
+                ))}
               </Grid>
             )}
           </>
@@ -815,12 +943,10 @@ export function ClientesPage() {
       <DialogRoot
         open={clienteCambioEstado !== null}
         onOpenChange={({ open }) => {
-          if (!open && !desactivar.isPending && !reactivar.isPending) {
-            setClienteCambioEstado(null);
-          }
+          if (!open && !cambiandoEstado) setClienteCambioEstado(null);
         }}
-        closeOnEscape={!desactivar.isPending && !reactivar.isPending}
-        closeOnInteractOutside={!desactivar.isPending && !reactivar.isPending}
+        closeOnEscape={!cambiandoEstado}
+        closeOnInteractOutside={!cambiandoEstado}
         size="sm"
       >
         <DialogContent>
@@ -829,8 +955,7 @@ export function ClientesPage() {
               <Flex
                 align="center"
                 justify="center"
-                w="11"
-                h="11"
+                boxSize="11"
                 borderRadius="full"
                 flexShrink={0}
                 bg={clienteCambioEstado?.activo ? "danger.subtle" : "success.subtle"}
@@ -866,14 +991,14 @@ export function ClientesPage() {
           <DialogFooter gap="2">
             <Button
               variant="ghost"
-              disabled={desactivar.isPending || reactivar.isPending}
+              disabled={cambiandoEstado}
               onClick={() => setClienteCambioEstado(null)}
             >
               Cancelar
             </Button>
             <Button
               colorPalette={clienteCambioEstado?.activo ? "red" : "success"}
-              loading={desactivar.isPending || reactivar.isPending}
+              loading={cambiandoEstado}
               loadingText={
                 clienteCambioEstado?.activo ? "Desactivando…" : "Reactivando…"
               }

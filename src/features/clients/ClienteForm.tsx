@@ -2,6 +2,7 @@ import {
   Avatar,
   Badge,
   Box,
+  Card,
   Field,
   Flex,
   Grid,
@@ -10,17 +11,20 @@ import {
   Stack,
   Text,
   Textarea,
+  Wrap,
   chakra,
 } from "@chakra-ui/react";
 import {
   Building2,
+  ChevronRight,
   CircleUser,
-  ExternalLink,
   Hash,
   Mail,
   MapPin,
+  MessageCircle,
   PawPrint,
   Phone,
+  Receipt,
   StickyNote,
 } from "lucide-react";
 import { useEffect, useState } from "react";
@@ -74,9 +78,9 @@ const VALORES_INICIALES: ClienteFormValues = {
 
 /** Orden de los campos validables en pantalla, para enfocar el primero con error. */
 const ORDEN_CAMPOS: (keyof ClienteFormValues)[] = [
+  "nombres",
   "cedula",
   "ruc",
-  "nombres",
   "email",
   "telefono",
   "whatsapp",
@@ -86,7 +90,7 @@ const id = (campo: string) => `cliente-${campo}`;
 
 /* ───────────────────────────── Componentes de apoyo ───────────────────────────── */
 
-/** Tarjeta de sección: título con icono y los campos dentro. */
+/** Tarjeta de sección (Card de Chakra): icono + título arriba, campos adentro. */
 function Seccion({
   icono: Icono,
   titulo,
@@ -101,46 +105,52 @@ function Seccion({
   children: React.ReactNode;
 }) {
   return (
-    <chakra.section
+    <Card.Root
+      variant="outline"
+      size="sm"
       bg="surface"
-      borderWidth="1px"
       borderColor="ink.200"
       borderRadius="xl"
-      p={{ base: "4", md: "5" }}
     >
-      <Flex align="center" justify="space-between" gap="3" wrap="wrap" mb="4">
-        <Flex align="center" gap="3" minW="0">
-          <Flex
-            align="center"
-            justify="center"
-            w="9"
-            h="9"
-            flexShrink={0}
-            borderRadius="lg"
-            bg="brand.subtle"
-            color="brand.fg"
-          >
-            <Icono size={18} />
+      <Card.Header
+        borderBottomWidth="1px"
+        borderColor="ink.100"
+        pb="3"
+        mb="1"
+      >
+        <Flex align="center" justify="space-between" gap="3" wrap="wrap">
+          <Flex align="center" gap="3" minW="0">
+            <Flex
+              align="center"
+              justify="center"
+              boxSize="9"
+              flexShrink={0}
+              borderRadius="lg"
+              bg="brand.subtle"
+              color="brand.fg"
+            >
+              <Icono size={18} />
+            </Flex>
+            <Box minW="0">
+              <Card.Title fontSize="sm" color="ink.900" lineHeight="1.3">
+                {titulo}
+              </Card.Title>
+              {descripcion && (
+                <Card.Description fontSize="xs" color="ink.600" mt="0.5">
+                  {descripcion}
+                </Card.Description>
+              )}
+            </Box>
           </Flex>
-          <Box minW="0">
-            <Text fontSize="sm" fontWeight="semibold" color="ink.900" lineHeight="1.3">
-              {titulo}
-            </Text>
-            {descripcion && (
-              <Text fontSize="xs" color="ink.600" mt="0.5">
-                {descripcion}
-              </Text>
-            )}
-          </Box>
+          {accesorio}
         </Flex>
-        {accesorio}
-      </Flex>
-      {children}
-    </chakra.section>
+      </Card.Header>
+      <Card.Body>{children}</Card.Body>
+    </Card.Root>
   );
 }
 
-/** Campo de Chakra (Field) con etiqueta, ayuda y error ya resueltos. */
+/** Field de Chakra con etiqueta, ayuda y error ya resueltos. */
 function Campo({
   campoId,
   etiqueta,
@@ -190,6 +200,7 @@ function CampoConIcono({
   onBlur,
   placeholder,
   inputMode,
+  autoFocus,
 }: {
   campo: string;
   etiqueta: string;
@@ -202,9 +213,16 @@ function CampoConIcono({
   onBlur?: () => void;
   placeholder?: string;
   inputMode?: "numeric" | "tel" | "email" | "text";
+  autoFocus?: boolean;
 }) {
   return (
-    <Campo campoId={id(campo)} etiqueta={etiqueta} requerido={requerido} error={error} ayuda={ayuda}>
+    <Campo
+      campoId={id(campo)}
+      etiqueta={etiqueta}
+      requerido={requerido}
+      error={error}
+      ayuda={ayuda}
+    >
       <Box position="relative" w="full">
         <Box
           position="absolute"
@@ -224,6 +242,7 @@ function CampoConIcono({
           value={value}
           placeholder={placeholder}
           inputMode={inputMode}
+          autoFocus={autoFocus}
           onChange={(evento) => onChange(evento.target.value)}
           onBlur={onBlur}
         />
@@ -393,6 +412,16 @@ export function ClienteForm({
 
   const pacientes = consultaCliente.data?.pacientes ?? [];
 
+  // Resumen en vivo para la cabecera del formulario.
+  const nombreCompleto = [valores.nombres, valores.apellidos]
+    .map((parte) => parte.trim())
+    .filter(Boolean)
+    .join(" ");
+  const cedula = valores.cedula.replace(/\D/g, "");
+  const ruc = valores.ruc.trim();
+  const razonSocial = valores.razonSocial.trim();
+  const hayResumen = Boolean(cedula || ruc || razonSocial);
+
   return (
     <chakra.form
       id={formId}
@@ -407,60 +436,98 @@ export function ClienteForm({
           </Alert>
         )}
 
+        {/* ── Cabecera: identidad del cliente y estado ─────────────── */}
+        <Card.Root
+          variant="subtle"
+          size="sm"
+          bg="ink.50"
+          borderWidth="1px"
+          borderColor="ink.200"
+          borderRadius="xl"
+        >
+          <Card.Body>
+            <Flex align="center" justify="space-between" gap="4" wrap="wrap">
+              <Flex align="center" gap="4" minW="0" flex="1">
+                <Avatar.Root
+                  size="xl"
+                  colorPalette="brand"
+                  opacity={valores.activo ? 1 : 0.6}
+                >
+                  {nombreCompleto ? (
+                    <Avatar.Fallback name={nombreCompleto} />
+                  ) : (
+                    <Avatar.Fallback>
+                      <CircleUser size={24} />
+                    </Avatar.Fallback>
+                  )}
+                </Avatar.Root>
+
+                <Box minW="0">
+                  <Text
+                    fontSize="md"
+                    fontWeight="semibold"
+                    color={nombreCompleto ? "ink.900" : "ink.500"}
+                    truncate
+                  >
+                    {nombreCompleto || (cliente ? "Cliente sin nombre" : "Nuevo cliente")}
+                  </Text>
+
+                  {hayResumen ? (
+                    <Wrap gap="1.5" mt="1.5">
+                      {cedula && (
+                        <Badge variant="subtle" size="sm" fontVariantNumeric="tabular-nums">
+                          C.I. {cedula}
+                        </Badge>
+                      )}
+                      {ruc && (
+                        <Badge variant="subtle" size="sm" fontVariantNumeric="tabular-nums">
+                          RUC {ruc}
+                        </Badge>
+                      )}
+                      {razonSocial && (
+                        <Badge colorPalette="brand" variant="subtle" size="sm">
+                          {razonSocial}
+                        </Badge>
+                      )}
+                    </Wrap>
+                  ) : (
+                    <Text fontSize="xs" color="ink.500" mt="0.5">
+                      El resumen se arma a medida que completás los datos.
+                    </Text>
+                  )}
+                </Box>
+              </Flex>
+
+              <Flex align="center" gap="2.5">
+                <Text fontSize="xs" color="ink.600">
+                  {valores.activo ? "Cliente activo" : "Cliente inactivo"}
+                </Text>
+                <Switch
+                  checked={valores.activo}
+                  onCheckedChange={(detalle: { checked: boolean }) =>
+                    cambiar("activo", detalle.checked)
+                  }
+                  colorPalette="success"
+                  aria-label="Cliente activo"
+                />
+              </Flex>
+            </Flex>
+          </Card.Body>
+        </Card.Root>
+
         {/* ── Identificación ───────────────────────────────────────── */}
         <Seccion
           icono={CircleUser}
           titulo="Identificación"
-          descripcion="Documento y nombre del cliente."
-          accesorio={
-            <Flex align="center" gap="2.5">
-              <Text fontSize="xs" color="ink.600">
-                {valores.activo ? "Cliente activo" : "Cliente inactivo"}
-              </Text>
-              <Switch
-                checked={valores.activo}
-                onCheckedChange={(detalle: { checked: boolean }) =>
-                  cambiar("activo", detalle.checked)
-                }
-                colorPalette="success"
-                aria-label="Cliente activo"
-              />
-            </Flex>
-          }
+          descripcion="Nombre y documentos del cliente."
         >
           <Stack gap="5">
-            <Grid templateColumns={{ base: "1fr", sm: "1fr 1fr" }} gap="5">
-              <CampoConIcono
-                campo="cedula"
-                etiqueta="Cédula"
-                placeholder="12345678"
-                inputMode="numeric"
-                icono={<Hash size={16} />}
-                value={valores.cedula}
-                onChange={(valor) => cambiar("cedula", valor)}
-                onBlur={() => cambiar("cedula", valores.cedula.replace(/\D/g, ""))}
-                error={error("cedula")}
-                ayuda="Opcional. Cargá la cédula, el RUC o ambos."
-              />
-
-              <CampoConIcono
-                campo="ruc"
-                etiqueta="RUC"
-                placeholder="80012345-0"
-                inputMode="numeric"
-                icono={<Hash size={16} />}
-                value={valores.ruc}
-                onChange={(valor) => cambiar("ruc", valor)}
-                error={error("ruc")}
-                ayuda="Opcional. Se guarda tal como lo ingresás."
-              />
-            </Grid>
-
             <Grid templateColumns={{ base: "1fr", sm: "1fr 1fr" }} gap="5">
               <CampoConIcono
                 campo="nombres"
                 etiqueta="Nombres"
                 requerido
+                autoFocus={!cliente}
                 placeholder="María"
                 icono={<CircleUser size={16} />}
                 value={valores.nombres}
@@ -476,6 +543,33 @@ export function ClienteForm({
                 value={valores.apellidos}
                 onChange={(valor) => cambiar("apellidos", valor)}
                 error={error("apellidos")}
+              />
+            </Grid>
+
+            <Grid templateColumns={{ base: "1fr", sm: "1fr 1fr" }} gap="5">
+              <CampoConIcono
+                campo="cedula"
+                etiqueta="Cédula"
+                placeholder="1234567"
+                inputMode="numeric"
+                icono={<Hash size={16} />}
+                value={valores.cedula}
+                onChange={(valor) => cambiar("cedula", valor)}
+                onBlur={() => cambiar("cedula", valores.cedula.replace(/\D/g, ""))}
+                error={error("cedula")}
+                ayuda="Opcional. Cargá la cédula, el RUC o ambos."
+              />
+
+              <CampoConIcono
+                campo="ruc"
+                etiqueta="RUC"
+                placeholder="80012345-0"
+                inputMode="numeric"
+                icono={<Receipt size={16} />}
+                value={valores.ruc}
+                onChange={(valor) => cambiar("ruc", valor)}
+                error={error("ruc")}
+                ayuda="Opcional. Se guarda tal como lo ingresás."
               />
             </Grid>
 
@@ -528,7 +622,7 @@ export function ClienteForm({
                 etiqueta="WhatsApp"
                 placeholder="0981987654"
                 inputMode="tel"
-                icono={<Phone size={16} />}
+                icono={<MessageCircle size={16} />}
                 value={valores.whatsapp}
                 onChange={(valor) => cambiar("whatsapp", valor)}
                 error={error("whatsapp")}
@@ -618,6 +712,7 @@ export function ClienteForm({
                     borderColor="ink.200"
                     borderRadius="lg"
                     bg="surface"
+                    cursor="pointer"
                     transition="border-color 0.15s ease, background 0.15s ease"
                     _hover={{ borderColor: "brand.300", bg: "brand.subtle" }}
                     _focusVisible={{
@@ -656,7 +751,7 @@ export function ClienteForm({
                     >
                       {paciente.activo ? "Activo" : "Inactivo"}
                     </Badge>
-                    <ExternalLink size={15} color="var(--chakra-colors-ink-400)" />
+                    <ChevronRight size={16} color="var(--chakra-colors-ink-400)" />
                   </chakra.button>
                 ))}
               </Stack>
@@ -683,10 +778,9 @@ export function ClienteForm({
           <Campo campoId={id("notas")} etiqueta="Notas internas" error={error("notas")}>
             <Textarea
               id={id("notas")}
+              autoresize
               rows={3}
-              minH="6rem"
               maxH="12rem"
-              resize="vertical"
               placeholder="Alergias, preferencias de contacto, observaciones…"
               value={valores.notas}
               onChange={(evento) => cambiar("notas", evento.target.value)}
