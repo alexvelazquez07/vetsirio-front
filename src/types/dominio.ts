@@ -848,6 +848,65 @@ export interface FormaPago {
 
 // ── Utilidades de API ───────────────────────────────────────────────────
 
+// ── Sorteos con ruleta ────────────────────────────────────────────────────
+
+/** Mascota tal como viaja dentro de la ruleta y del sorteo. */
+export interface ParticipanteSorteo {
+  pacienteId: number;
+  nombre: string;
+  fotoUrl: string | null;
+  especie: string | null;
+  raza: string | null;
+  duenio: string;
+  asistencia: number;
+  ultimaAsistencia: string | null;
+}
+
+/** Candidato del selector de mascotas: incluye el id plano del paciente. */
+export interface CandidatoSorteo {
+  id: number;
+  nombre: string;
+  fotoUrl: string | null;
+  especie: string | null;
+  raza: string | null;
+  duenio: string;
+  asistencia: number;
+  ultimaAsistencia: string | null;
+}
+
+export interface RespuestaCandidatosSorteo {
+  items: CandidatoSorteo[];
+  total: number;
+  limite: number;
+}
+
+export interface SorteoRealizado {
+  id: number;
+  premio: string;
+  descripcionPremio: string | null;
+  realizadoEn: string;
+  indiceGanador: number;
+  ganador: ParticipanteSorteo;
+  participantes: ParticipanteSorteo[];
+}
+
+export interface SorteoHistorial {
+  id: number;
+  premio: string;
+  descripcionPremio: string | null;
+  ganador: {
+    pacienteId: number | null;
+    nombre: string;
+    fotoUrl: string | null;
+    duenio: string | null;
+    telefono: string | null;
+  };
+  participantes: number;
+  participantesDetalle: ParticipanteSorteo[];
+  realizadoEn: string;
+  realizadoPor: string;
+}
+
 export interface RespuestaPaginada<T> {
   items: T[];
   total: number;
