@@ -47,6 +47,40 @@ export interface CitaAgenda {
   notas: string | null;
   paciente: PacienteAgenda;
   veterinario: VeterinarioAgenda | null;
+  // Traslado de la mascota
+  trasladoIda: ModoTrasladoCita;
+  trasladoVuelta: ModoTrasladoCita;
+  trasladoDireccion: string | null;
+  trasladoReferencia: string | null;
+  trasladoHoraRecogida: string | null;
+  trasladoHoraRetiro: string | null;
+  trasladoPersonalRecogidaId: number | null;
+  trasladoPersonalRetiroId: number | null;
+  estadoRecogida: EstadoTrasladoCita;
+  estadoRetiro: EstadoTrasladoCita;
+  recogidaEn: string | null;
+  retiradaEn: string | null;
+  listoEn: string | null;
+  trasladoPersonalRecogida: PersonaTrasladoAgenda | null;
+  trasladoPersonalRetiro: PersonaTrasladoAgenda | null;
+}
+
+export type ModoTrasladoCita = "cliente" | "veterinaria";
+export type EstadoTrasladoCita =
+  | "no_aplica"
+  | "pendiente"
+  | "en_camino"
+  | "completado";
+
+export interface PersonaTrasladoAgenda {
+  id: number;
+  nombre: string;
+  apellido: string;
+}
+
+export interface PersonalTrasladoAgenda extends PersonaTrasladoAgenda {
+  especialidad: string | null;
+  rol: { nombre: string } | null;
 }
 
 export interface MotivoCitaAgenda {
@@ -74,6 +108,23 @@ export interface PacienteNuevoCita {
   };
 }
 
+/**
+ * Plan de traslado que viaja con la cita.
+ *
+ * `ida` dice cómo llega la mascota al local y `vuelta` cómo se retira. Cuando
+ * alguno de los tramos lo hace la veterinaria, `direccion` es obligatoria.
+ */
+export interface DatosTrasladoCita {
+  ida: ModoTrasladoCita;
+  vuelta: ModoTrasladoCita;
+  direccion: string | null;
+  referencia: string | null;
+  horaRecogida: string | null;
+  horaRetiro: string | null;
+  personalRecogidaId: number | null;
+  personalRetiroId: number | null;
+}
+
 export interface DatosCita {
   pacienteId?: number | null;
   nuevoPaciente?: PacienteNuevoCita | null;
@@ -83,6 +134,7 @@ export interface DatosCita {
   fechaInicio: string;
   fechaFin: string;
   notas: string | null;
+  traslado?: DatosTrasladoCita;
 }
 
 export interface DatosMotivoCita {
@@ -268,4 +320,126 @@ export function useCancelarCita() {
       void queryClient.invalidateQueries({ queryKey: ["grooming"] });
     },
   });
+}
+
+export function usePersonalTrasladoAgenda() {
+  return useQuery({
+    queryKey: ["agenda", "personal"],
+    queryFn: () => http.get<PersonalTrasladoAgenda[]>("/citas/personal"),
+    staleTime: 5 * 60_000,
+  });
+}
+
+export function useActualizarTrasladoCita() {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: ({
+      id,
+      datos,
+    }: {
+      id: number;
+      datos: Partial<DatosTrasladoCita>;
+    }) => http.patch<CitaAgenda>(`/citas/${id}/traslado`, datos),
+    onSuccess: () => {
+      void queryClient.invalidateQueries({ queryKey: ["agenda"] });
+    },
+  });
+}
+
+export function useActualizarEstadoTrasladoCita() {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: ({
+      id,
+      tramo,
+      estado,
+    }: {
+      id: number;
+      tramo: "recogida" | "retiro";
+      estado: Exclude<EstadoTrasladoCita, "no_aplica">;
+    }) =>
+      http.patch<CitaAgenda>(`/citas/${id}/traslado/estado`, {
+        tramo,
+        estado,
+      }),
+    onSuccess: () => {
+      void queryClient.invalidateQueries({ queryKey: ["agenda"] });
+    },
+  });
+}
+
+export function useMarcarListaCita() {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: ({ id, listo }: { id: number; listo: boolean }) =>
+      http.patch<CitaAgenda>(`/citas/${id}/lista`, { listo }),
+    onSuccess: () => {
+      void queryClient.invalidateQueries({ queryKey: ["agenda"] });
+    },
+  });
+}
+
+/** La atención de la cita ya arrancó (en curso o finalizada). */
+export function atencionIniciadaCita(cita: CitaAgenda) {
+  return cita.estado === "en_curso" || cita.estado === "atendida";
+}
+
+/**
+ * La mascota está lista para retirar cuando la cita ya fue atendida y además
+ * se marcó la lista para avisar que se puede retirar o entregar.
+ */
+export function citaListaParaRetirar(cita: CitaAgenda) {
+  return cita.estado === "atendida" && cita.listoEn !== null;
+}
+
+/** La mascota ya está lista pero todavía nadie se la llevó. */
+export function retiroPendienteCita(cita: CitaAgenda) {
+  return (
+    citaListaParaRetirar(cita) &&
+    cita.estadoRetiro !== "completado" &&
+    cita.estado !== "cancelada" &&
+    cita.estado !== "no_asistio"
+  );
+}
+
+/** El dueño trajo a la mascota y ya quedó recepcionada en el local. */
+export function recepcionCompletadaCita(cita: CitaAgenda) {
+  return cita.trasladoIda === "cliente" && atencionIniciadaCita(cita);
+}
+
+/** La veterinaria tenía que buscar a la mascota y ya la recogió. */
+export function recogidaCompletadaCita(cita: CitaAgenda) {
+  return (
+    cita.trasladoIda === "veterinaria" &&
+    cita.estadoRecogida === "completado" &&
+    cita.estado !== "cancelada" &&
+    cita.estado !== "no_asistio"
+  );
+}
+
+/** La mascota ya se retiró o la veterinaria terminó de entregarla. */
+export function retiroCompletadoCita(cita: CitaAgenda) {
+  return (
+    cita.estadoRetiro === "completado" &&
+    cita.estado !== "cancelada" &&
+    cita.estado !== "no_asistio"
+  );
+}
+
+/** Etiqueta del retiro completado según quién trasladó a la mascota. */
+export function etiquetaRetiroCompletado(cita: CitaAgenda) {
+  return cita.trasladoVuelta === "veterinaria"
+    ? "Enviada por chofer"
+    : "Retirada";
+}
+
+/** La veterinaria tiene que ir a buscar a la mascota y todavía no lo hizo. */
+export function recogidaPendienteCita(cita: CitaAgenda) {
+  return (
+    cita.trasladoIda === "veterinaria" &&
+    cita.estadoRecogida !== "completado" &&
+    cita.estadoRecogida !== "no_aplica" &&
+    cita.estado !== "cancelada" &&
+    cita.estado !== "no_asistio"
+  );
 }
