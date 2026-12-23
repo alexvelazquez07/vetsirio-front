@@ -1,5 +1,5 @@
 import { Avatar, Box, chakra, Flex, Text } from "@chakra-ui/react";
-import { PawPrint, X, ZoomIn } from "lucide-react";
+import { PawPrint, X } from "lucide-react";
 import { useState } from "react";
 
 import {
@@ -30,8 +30,8 @@ export interface FotoPaciente {
 
 /**
  * Foto de la mascota con el mismo criterio que Pacientes: imagen si existe y
- * huella si no. Si hay foto, el avatar se vuelve un botón con lupa y abre el
- * visor ampliado (salvo que se pase `onAmpliar`, que delega la apertura).
+ * huella si no. Si hay foto, el avatar se vuelve un botón que abre el visor
+ * ampliado al hacer clic (salvo que se pase `onAmpliar`, que delega la apertura).
  */
 export function AvatarMascota({
   nombre,
@@ -45,7 +45,7 @@ export function AvatarMascota({
   fotoUrl?: string | null;
   detalle?: string | null;
   size?: keyof typeof TAMANO_ICONO;
-  /** Desactiva la lupa; se usa dentro del propio visor para no anidar diálogos. */
+  /** Desactiva el visor ampliado; se usa dentro del propio visor para no anidar diálogos. */
   ampliable?: boolean;
   /** Si se provee, la página controla el visor en lugar del propio avatar. */
   onAmpliar?: () => void;
@@ -73,47 +73,14 @@ export function AvatarMascota({
         borderRadius="full"
         cursor="zoom-in"
         aria-label={`Ampliar foto de ${nombre}`}
+        title="Ampliar foto"
         onClick={(evento) => {
           evento.stopPropagation();
           if (onAmpliar) onAmpliar();
           else setAbierta(true);
         }}
-        _hover={{ "& .vs-foto-lupa": { opacity: 1 } }}
       >
         {avatar}
-        <Flex
-          className="vs-foto-lupa"
-          position="absolute"
-          inset="0"
-          align="center"
-          justify="center"
-          borderRadius="full"
-          bg="blackAlpha.500"
-          color="white"
-          opacity="0"
-          transition="opacity 0.15s ease"
-          pointerEvents="none"
-        >
-          <ZoomIn size={Math.max(12, TAMANO_ICONO[size] - 4)} />
-        </Flex>
-        <Flex
-          position="absolute"
-          bottom="-0.5"
-          right="-0.5"
-          align="center"
-          justify="center"
-          boxSize="4.5"
-          borderRadius="full"
-          bg="surface"
-          borderWidth="1px"
-          borderColor="ink.200"
-          color="ink.600"
-          boxShadow="sm"
-          pointerEvents="none"
-          aria-hidden
-        >
-          <ZoomIn size={10} />
-        </Flex>
       </chakra.button>
 
       {!onAmpliar && (
