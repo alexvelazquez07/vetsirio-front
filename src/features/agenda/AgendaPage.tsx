@@ -19,8 +19,10 @@ import {
   ArrowRight,
   CalendarCheck,
   CalendarDays,
+  Car,
   Check,
   Clock3,
+  PackageCheck,
   Pencil,
   Palette,
   Plus,
@@ -28,6 +30,7 @@ import {
   Search,
   Stethoscope,
   Trash2,
+  Truck,
   UserPlus,
   X,
 } from "lucide-react";
@@ -50,27 +53,42 @@ import { useAuth } from "@/features/auth/auth.store";
 import { mensajeDeError } from "@/features/clients/clients.service";
 import { useEspeciesPaciente } from "@/features/patients/patients.service";
 import { formatHora } from "@/lib/formato";
+import { DetalleTrasladoCita, FormularioTraslado } from "./TrasladoCita";
 import {
+  etiquetaRetiroCompletado,
+  recepcionCompletadaCita,
+  recogidaCompletadaCita,
+  recogidaPendienteCita,
+  retiroCompletadoCita,
+  retiroPendienteCita,
   useActualizarCita,
   useActualizarEstadoCita,
+  useActualizarEstadoTrasladoCita,
   useActualizarMotivoAgenda,
+  useActualizarTrasladoCita,
   useCambiarEstadoMotivoAgenda,
   useCrearMotivoAgenda,
+  useMarcarListaCita,
   useMotivosAgenda,
   useBuscarPacientesAgenda,
   useCancelarCita,
   useCitasAgenda,
   useCrearCita,
+  usePersonalTrasladoAgenda,
   useVeterinariosAgenda,
 } from "./agenda.service";
 import type {
   CitaAgenda,
   DatosCita,
   DatosMotivoCita,
+  DatosTrasladoCita,
   EstadoCita,
+  EstadoTrasladoCita,
+  ModoTrasladoCita,
   MotivoCitaAgenda,
   PacienteAgenda,
   PacienteNuevoCita,
+  PersonalTrasladoAgenda,
   VeterinarioAgenda,
 } from "./agenda.service";
 
@@ -89,6 +107,22 @@ const ESTADOS: Record<
   cancelada: { etiqueta: "Cancelada", corta: "Cancel.", tono: "danger" },
   no_asistio: { etiqueta: "No asistió", corta: "Inasist.", tono: "gray" },
 };
+
+const ETIQUETAS_TRASLADO: Record<EstadoTrasladoCita, string> = {
+  no_aplica: "No aplica",
+  pendiente: "Pendiente",
+  en_camino: "En camino",
+  completado: "Completado",
+};
+
+
+
+const OPCIONES_FILTRO_TRASLADO = [
+  { value: "", label: "Todo el traslado" },
+  { value: "a_buscar", label: "A buscar" },
+  { value: "espera_dueno", label: "Listos · espera dueño" },
+  { value: "llevar", label: "Listos · llevar" },
+];
 
 /** Fondo suave que identifica "hoy" en el calendario. */
 const FONDO_HOY =
@@ -308,6 +342,46 @@ function fechaFormateada(valor: string) {
   });
 }
 
+
+/** ISO → valor para <input type="datetime-local"> en la zona de la clínica. */
+function valorFechaHoraLocal(iso: string | null) {
+  if (!iso) return "";
+  const partes = new Intl.DateTimeFormat("en-CA", {
+    timeZone: ZONA_AGENDA,
+    year: "numeric",
+    month: "2-digit",
+    day: "2-digit",
+    hour: "2-digit",
+    minute: "2-digit",
+    hourCycle: "h23",
+  }).formatToParts(new Date(iso));
+  const valor = (tipo: string) =>
+    partes.find((parte) => parte.type === tipo)?.value ?? "";
+  return `${valor("year")}-${valor("month")}-${valor("day")}T${valor("hour")}:${valor("minute")}`;
+}
+
+/** Valor de <input type="datetime-local"> → ISO con el offset de Asunción. */
+function isoDesdeFechaHoraLocal(valor: string) {
+  return valor ? new Date(`${valor}:00-03:00`).toISOString() : null;
+}
+
+function insigniaTrasladoCita(
+  cita: CitaAgenda,
+): { texto: string; tono: string } | null {
+  if (cita.estadoRecogida === "en_camino") {
+    return { texto: "Yendo a buscar", tono: "info" };
+  }
+  if (cita.estadoRetiro === "en_camino") {
+    return { texto: "En camino", tono: "info" };
+  }
+  if (retiroPendienteCita(cita)) {
+    return cita.trasladoVuelta === "veterinaria"
+      ? { texto: "Listo · llevar", tono: "warning" }
+      : { texto: "Listo · espera dueño", tono: "success" };
+  }
+  return null;
+}
+
 function tituloRango(fecha: Date, vista: VistaAgenda) {
   if (vista === "dia") {
     return etiquetaDia(fecha, {
@@ -332,6 +406,7 @@ export function AgendaPage() {
   );
   const [vista, setVista] = useState<VistaAgenda>("semana");
   const [veterinarioFiltro, setVeterinarioFiltro] = useState("");
+  const [filtroTraslado, setFiltroTraslado] = useState("");
   const [citaFormulario, setCitaFormulario] = useState<CitaAgenda | null>(null);
   const [formularioAbierto, setFormularioAbierto] = useState(false);
   const [motivosAbierto, setMotivosAbierto] = useState(false);
@@ -349,10 +424,14 @@ export function AgendaPage() {
   const consultaCitas = useCitasAgenda(desde, hasta, veterinarioId);
   const consultaVeterinarios = useVeterinariosAgenda();
   const consultaMotivos = useMotivosAgenda();
+  const consultaPersonal = usePersonalTrasladoAgenda();
   const crearCita = useCrearCita();
   const actualizarCita = useActualizarCita();
   const actualizarEstado = useActualizarEstadoCita();
   const cancelarCita = useCancelarCita();
+  const actualizarTraslado = useActualizarTrasladoCita();
+  const actualizarEstadoTraslado = useActualizarEstadoTrasladoCita();
+  const marcarLista = useMarcarListaCita();
   const citas = consultaCitas.data ?? [];
   const citasActivas = citas.filter((cita) => cita.estado !== "cancelada");
   const citasPendientes = citasActivas.filter(
@@ -364,6 +443,25 @@ export function AgendaPage() {
   const citasHoy = citasActivas.filter(
     (cita) => fechaClave(new Date(cita.fechaInicio)) === hoy,
   );
+  const citasListas = citas.filter(retiroPendienteCita);
+  const esperanDueno = citasListas.filter(
+    (cita) => cita.trasladoVuelta === "cliente",
+  ).length;
+  const llevamos = citasListas.length - esperanDueno;
+  const citasFiltradas = !filtroTraslado
+    ? citas
+    : citas.filter((cita) => {
+        if (filtroTraslado === "a_buscar") return recogidaPendienteCita(cita);
+        if (filtroTraslado === "espera_dueno") {
+          return retiroPendienteCita(cita) && cita.trasladoVuelta === "cliente";
+        }
+        if (filtroTraslado === "llevar") {
+          return (
+            retiroPendienteCita(cita) && cita.trasladoVuelta === "veterinaria"
+          );
+        }
+        return true;
+      });
   // ¿El período que se está viendo incluye el día de hoy?
   const inicioHoy = inicioZona(hoy);
   const periodoIncluyeHoy = desde <= inicioHoy && inicioHoy < hasta;
@@ -379,6 +477,11 @@ export function AgendaPage() {
       ],
     });
   }, [consultaVeterinarios.data]);
+
+  const collectionFiltroTraslado = useMemo(
+    () => createListCollection({ items: OPCIONES_FILTRO_TRASLADO }),
+    [],
+  );
 
   function moverFecha(direccion: number) {
     setFechaSeleccionada((actual) => {
@@ -437,12 +540,19 @@ export function AgendaPage() {
     }
 
     try {
-      await actualizarEstado.mutateAsync({ id: cita.id, estado });
+      const actualizada = await actualizarEstado.mutateAsync({
+        id: cita.id,
+        estado,
+      });
       toaster.success({
         title: "Estado actualizado",
         description: ESTADOS[estado].etiqueta,
       });
-      setCitaSeleccionada(null);
+      // Mantenemos el detalle abierto con la cita actualizada para poder
+      // encadenar acciones (por ejemplo: Confirmar → Recibir mascota).
+      setCitaSeleccionada((actual) =>
+        actual && actual.id === actualizada.id ? actualizada : actual,
+      );
     } catch (error) {
       toaster.error({
         title: "No se pudo actualizar el estado",
@@ -450,6 +560,83 @@ export function AgendaPage() {
       });
     }
   }
+
+  async function guardarTraslado(datos: Partial<DatosTrasladoCita>) {
+    if (!citaSeleccionada) return;
+    try {
+      const actualizada = await actualizarTraslado.mutateAsync({
+        id: citaSeleccionada.id,
+        datos,
+      });
+      setCitaSeleccionada(actualizada);
+      toaster.success({ title: "Traslado actualizado" });
+    } catch (error) {
+      toaster.error({
+        title: "No se pudo actualizar el traslado",
+        description: mensajeDeError(error),
+      });
+    }
+  }
+
+  async function cambiarEstadoTraslado(
+    tramo: "recogida" | "retiro",
+    estado: Exclude<EstadoTrasladoCita, "no_aplica">,
+  ) {
+    if (!citaSeleccionada) return;
+    try {
+      const actualizada = await actualizarEstadoTraslado.mutateAsync({
+        id: citaSeleccionada.id,
+        tramo,
+        estado,
+      });
+      setCitaSeleccionada(actualizada);
+      toaster.success({
+        title:
+          tramo === "recogida"
+            ? estado === "completado"
+              ? "Mascota recogida"
+              : "Recogida actualizada"
+            : estado === "completado"
+              ? "Mascota retirada"
+              : "Retiro actualizado",
+        description: ETIQUETAS_TRASLADO[estado],
+      });
+    } catch (error) {
+      toaster.error({
+        title: "No se pudo actualizar el traslado",
+        description: mensajeDeError(error),
+      });
+    }
+  }
+
+  async function cambiarListaCita(listo: boolean) {
+    if (!citaSeleccionada) return;
+    try {
+      const actualizada = await marcarLista.mutateAsync({
+        id: citaSeleccionada.id,
+        listo,
+      });
+      setCitaSeleccionada(actualizada);
+      toaster.success({
+        title: listo
+          ? "Mascota marcada como lista"
+          : "Se quitó la marca de lista",
+      });
+    } catch (error) {
+      toaster.error({
+        title: "No se pudo actualizar la lista",
+        description: mensajeDeError(error),
+      });
+    }
+  }
+
+  const guardandoTraslado =
+    actualizarTraslado.isPending ||
+    actualizarEstadoTraslado.isPending ||
+    marcarLista.isPending;
+  const recibiendoMascota =
+    actualizarEstado.isPending &&
+    actualizarEstado.variables?.estado === "en_curso";
 
   return (
     <Box>
@@ -491,7 +678,7 @@ export function AgendaPage() {
       <Grid
         templateColumns={{
           base: "repeat(2, minmax(0, 1fr))",
-          lg: "repeat(4, minmax(0, 1fr))",
+          lg: "repeat(5, minmax(0, 1fr))",
         }}
         gap="3"
         mb="5"
@@ -523,6 +710,13 @@ export function AgendaPage() {
           nota="Con horario confirmado"
           icono={Check}
           tono="success"
+        />
+        <Resumen
+          etiqueta="Listos para retirar"
+          valor={String(citasListas.length)}
+          nota={`${esperanDueno} esperan dueño · ${llevamos} llevamos`}
+          icono={PackageCheck}
+          tono="warning"
         />
       </Grid>
 
@@ -622,6 +816,25 @@ export function AgendaPage() {
                     }}
                   >
                     {nombreVeterinario(veterinario)}
+                  </Select.Item>
+                ))}
+              </Select.Content>
+            </Select.Root>
+
+            <Select.Root
+              collection={collectionFiltroTraslado}
+              value={[filtroTraslado]}
+              onValueChange={(e) => setFiltroTraslado(e.value[0] ?? "")}
+              size="sm"
+              width={{ base: "full", sm: "13rem" }}
+            >
+              <Select.Trigger bg="surface" borderColor="ink.200">
+                <Select.ValueText placeholder="Todo el traslado" />
+              </Select.Trigger>
+              <Select.Content>
+                {OPCIONES_FILTRO_TRASLADO.map((opcion) => (
+                  <Select.Item key={opcion.value} item={opcion}>
+                    {opcion.label}
                   </Select.Item>
                 ))}
               </Select.Content>
@@ -761,10 +974,36 @@ export function AgendaPage() {
               </Flex>
             )}
 
+            {citas.length > 0 && citasFiltradas.length === 0 && (
+              <Flex
+                align="center"
+                justify="center"
+                gap="3"
+                wrap="wrap"
+                px="4"
+                py="3"
+                bg="warning.subtle"
+                borderBottomWidth="1px"
+                borderColor="ink.100"
+              >
+                <Car size={16} color="var(--chakra-colors-ink-500)" />
+                <Text fontSize="sm" color="ink.700">
+                  Ninguna cita coincide con el filtro de traslado.
+                </Text>
+                <Button
+                  size="xs"
+                  variant="ghost"
+                  onClick={() => setFiltroTraslado("")}
+                >
+                  Ver todas
+                </Button>
+              </Flex>
+            )}
+
             {vista === "mes" ? (
               <CalendarioMes
                 fecha={fechaSeleccionada}
-                citas={citas}
+                citas={citasFiltradas}
                 alSeleccionarDia={(dia) => {
                   setFechaSeleccionada(dia);
                   setVista("dia");
@@ -775,7 +1014,7 @@ export function AgendaPage() {
               <CalendarioTiempo
                 fecha={fechaSeleccionada}
                 vista={vista}
-                citas={citas}
+                citas={citasFiltradas}
                 puedeCrear={puede("citas.crear")}
                 alSeleccionarHora={abrirNuevaCita}
                 alSeleccionarCita={setCitaSeleccionada}
@@ -845,6 +1084,12 @@ export function AgendaPage() {
           errorDeCargaMotivos={
             consultaMotivos.isError ? mensajeDeError(consultaMotivos.error) : ""
           }
+          personal={consultaPersonal.data ?? []}
+          errorDeCargaPersonal={
+            consultaPersonal.isError
+              ? mensajeDeError(consultaPersonal.error)
+              : ""
+          }
         />
       </FormDialog>
 
@@ -861,11 +1106,21 @@ export function AgendaPage() {
         puedeEditar={puede("citas.editar")}
         puedeCancelar={puede("citas.cancelar")}
         guardando={actualizarEstado.isPending || cancelarCita.isPending}
+        guardandoTraslado={guardandoTraslado}
         alCerrar={() => setCitaSeleccionada(null)}
         alEditar={abrirEdicion}
         alCambiarEstado={(estado) => {
           if (citaSeleccionada) void cambiarEstado(citaSeleccionada, estado);
         }}
+        alActualizarTraslado={(datos) => void guardarTraslado(datos)}
+        alCambiarEstadoTraslado={(tramo, estado) =>
+          void cambiarEstadoTraslado(tramo, estado)
+        }
+        alMarcarLista={(listo) => void cambiarListaCita(listo)}
+        alRecibir={() => {
+          if (citaSeleccionada) void cambiarEstado(citaSeleccionada, "en_curso");
+        }}
+        recibiendoMascota={recibiendoMascota}
       />
     </Box>
   );
@@ -1262,6 +1517,24 @@ function TarjetaCita({
   const color = colorMotivoCita(cita);
   const cancelada = cita.estado === "cancelada";
   const cerrada = ["atendida", "no_asistio"].includes(cita.estado);
+  const insigniaTraslado = insigniaTrasladoCita(cita);
+  const atendida = cita.estado === "atendida";
+  const recepcionada = recepcionCompletadaCita(cita);
+  const recogidaCompletada = recogidaCompletadaCita(cita);
+  const retiroCompletado = retiroCompletadoCita(cita);
+  const etiquetaRecogida = recogidaCompletada
+    ? cita.recogidaEn
+      ? `Mascota recogida a las ${formatHora(cita.recogidaEn)}`
+      : "Mascota recogida"
+    : "";
+  const textoRetiro = retiroCompletado
+    ? etiquetaRetiroCompletado(cita)
+    : "";
+  const etiquetaRetiro = retiroCompletado
+    ? cita.trasladoVuelta === "veterinaria"
+      ? "Mascota enviada por el chofer"
+      : "Mascota retirada"
+    : "";
 
   return (
     <Box
@@ -1292,8 +1565,8 @@ function TarjetaCita({
         event.stopPropagation();
         onClick();
       }}
-      aria-label={`${formatHora(cita.fechaInicio)} ${cita.paciente.nombre}, ${nombreMotivoCita(cita)}, ${ESTADOS[cita.estado].etiqueta}`}
-      title={`${ESTADOS[cita.estado].etiqueta} · ${cita.paciente.nombre}`}
+      aria-label={`${formatHora(cita.fechaInicio)} ${cita.paciente.nombre}, ${nombreMotivoCita(cita)}, ${ESTADOS[cita.estado].etiqueta}${recepcionada ? ", mascota recepcionada" : ""}${recogidaCompletada ? ", mascota recogida" : ""}${retiroCompletado ? `, ${etiquetaRetiro}` : ""}`}
+      title={`${ESTADOS[cita.estado].etiqueta} · ${cita.paciente.nombre}${recepcionada ? " · Mascota recepcionada" : ""}${recogidaCompletada ? " · Mascota recogida" : ""}${retiroCompletado ? ` · ${etiquetaRetiro}` : ""}`}
     >
       <Flex align="center" gap="1.5">
         <PuntoEstado estado={cita.estado} />
@@ -1301,11 +1574,23 @@ function TarjetaCita({
           {formatHora(cita.fechaInicio)}
           {!compacta && `–${formatHora(cita.fechaFin)}`}
         </Text>
-        {!compacta && (
-          <Box ml="auto">
-            <InsigniaEstado estado={cita.estado} />
-          </Box>
-        )}
+        <Flex ml="auto" align="center" gap="1" flexShrink={0}>
+          {!compacta && !atendida && <InsigniaEstado estado={cita.estado} />}
+          <Badge
+            size="xs"
+            variant={atendida ? "solid" : "subtle"}
+            colorPalette={atendida ? "success" : "gray"}
+            gap={atendida ? "1" : undefined}
+            title={
+              atendida
+                ? "La mascota ya fue atendida"
+                : "La mascota todavía no fue atendida"
+            }
+          >
+            {atendida && <Check size={10} />}
+            {atendida ? "Atendida" : "Sin atender"}
+          </Badge>
+        </Flex>
       </Flex>
       <Flex align="center" gap="1.5" mt="0.5" minW={0}>
         <AvatarMascota
@@ -1328,6 +1613,83 @@ function TarjetaCita({
       <Text fontSize="xs" color="ink.600" truncate>
         {nombreMotivoCita(cita)}
       </Text>
+      {(cita.trasladoIda === "veterinaria" ||
+        cita.trasladoVuelta === "veterinaria" ||
+        insigniaTraslado ||
+        recepcionada ||
+        recogidaCompletada ||
+        retiroCompletado) && (
+        <Flex align="center" gap="1.5" mt="0.5" wrap="wrap">
+          {recogidaCompletada ? (
+            <Badge
+              size="xs"
+              variant="subtle"
+              colorPalette="success"
+              gap="1"
+              title={etiquetaRecogida}
+            >
+              <Check size={10} />
+              Recogida
+            </Badge>
+          ) : recepcionada ? (
+            <Badge
+              size="xs"
+              variant="subtle"
+              colorPalette="success"
+              gap="1"
+              title="Mascota recepcionada en el local"
+            >
+              <Check size={10} />
+              Recepcionada
+            </Badge>
+          ) : (
+            cita.trasladoIda === "veterinaria" && (
+              <Flex
+                align="center"
+                gap="0.5"
+                color="ink.500"
+                title="La veterinaria pasa a buscar a la mascota"
+              >
+                <Car size={11} />
+                <Text fontSize="2xs">Buscar</Text>
+              </Flex>
+            )
+          )}
+          {retiroCompletado ? (
+            <Badge
+              size="xs"
+              variant="subtle"
+              colorPalette="success"
+              gap="1"
+              title={etiquetaRetiro}
+            >
+              <Check size={10} />
+              {textoRetiro}
+            </Badge>
+          ) : (
+            cita.trasladoVuelta === "veterinaria" && (
+              <Flex
+                align="center"
+                gap="0.5"
+                color="ink.500"
+                title="La veterinaria lleva a la mascota"
+              >
+                <Truck size={11} />
+                <Text fontSize="2xs">Llevar</Text>
+              </Flex>
+            )
+          )}
+          {insigniaTraslado && (
+            <Badge
+              size="xs"
+              variant="subtle"
+              colorPalette={insigniaTraslado.tono}
+            >
+              {insigniaTraslado.texto}
+            </Badge>
+          )}
+        </Flex>
+      )}
       {cita.veterinario && !compacta && (
         <Text fontSize="xs" color="ink.500" truncate>
           {nombreVeterinario(cita.veterinario)}
@@ -1433,50 +1795,117 @@ function CalendarioMes({
                 )}
               </Flex>
               <Flex direction="column" gap="1" mt="1">
-                {eventosDia.slice(0, 3).map((cita) => (
-                  <Box
-                    key={cita.id}
-                    as="button"
-                    w="full"
-                    textAlign="left"
-                    px="1.5"
-                    py="1"
-                    borderRadius="sm"
-                    borderLeftWidth="2px"
-                    borderLeftColor={colorMotivoCita(cita)}
-                    bg={`color-mix(in srgb, ${colorMotivoCita(cita)} 12%, var(--chakra-colors-surface))`}
-                    opacity={cita.estado === "cancelada" ? 0.6 : 1}
-                    onClick={() => alSeleccionarCita(cita)}
-                    _hover={{ bg: "brand.muted" }}
-                    aria-label={`${formatHora(cita.fechaInicio)} ${cita.paciente.nombre}, ${nombreMotivoCita(cita)}. Estado: ${ESTADOS[cita.estado].etiqueta}`}
-                    title={`${ESTADOS[cita.estado].etiqueta}: ${cita.paciente.nombre}`}
-                  >
-                    <Flex align="center" gap="1.5">
-                      <PuntoEstado estado={cita.estado} />
-                      <AvatarMascota
-                        nombre={cita.paciente.nombre}
-                        fotoUrl={cita.paciente.fotoUrl}
-                        size="2xs"
-                        detalle={[
-                          cita.paciente.especie?.nombre,
-                          nombreCliente(cita.paciente),
-                        ]
-                          .filter(Boolean)
-                          .join(" · ")}
-                      />
-                      <Text
-                        fontSize="xs"
-                        fontWeight="semibold"
-                        truncate
-                        textDecoration={
-                          cita.estado === "cancelada" ? "line-through" : undefined
-                        }
-                      >
-                        {formatHora(cita.fechaInicio)} · {cita.paciente.nombre}
-                      </Text>
-                    </Flex>
-                  </Box>
-                ))}
+                {eventosDia.slice(0, 3).map((cita) => {
+                  const recepcion = recepcionCompletadaCita(cita);
+                  const atendida = cita.estado === "atendida";
+                  const recogida = recogidaCompletadaCita(cita);
+                  const retiro = retiroCompletadoCita(cita);
+                  const textoRetiro = retiro
+                    ? etiquetaRetiroCompletado(cita)
+                    : "";
+                  return (
+                    <Box
+                      key={cita.id}
+                      as="button"
+                      w="full"
+                      textAlign="left"
+                      px="1.5"
+                      py="1"
+                      borderRadius="sm"
+                      borderLeftWidth="2px"
+                      borderLeftColor={colorMotivoCita(cita)}
+                      bg={`color-mix(in srgb, ${colorMotivoCita(cita)} 12%, var(--chakra-colors-surface))`}
+                      opacity={cita.estado === "cancelada" ? 0.6 : 1}
+                      onClick={() => alSeleccionarCita(cita)}
+                      _hover={{ bg: "brand.muted" }}
+                      aria-label={`${formatHora(cita.fechaInicio)} ${cita.paciente.nombre}, ${nombreMotivoCita(cita)}. Estado: ${ESTADOS[cita.estado].etiqueta}${recepcion ? ", mascota recepcionada" : ""}${recogida ? ", mascota recogida" : ""}${retiro ? `, ${textoRetiro}` : ""}`}
+                      title={`${ESTADOS[cita.estado].etiqueta}: ${cita.paciente.nombre}${recepcion ? " · Mascota recepcionada" : ""}${recogida ? " · Mascota recogida" : ""}${retiro ? ` · ${textoRetiro}` : ""}`}
+                    >
+                      <Flex align="center" gap="1.5">
+                        <PuntoEstado estado={cita.estado} />
+                        <AvatarMascota
+                          nombre={cita.paciente.nombre}
+                          fotoUrl={cita.paciente.fotoUrl}
+                          size="2xs"
+                          detalle={[
+                            cita.paciente.especie?.nombre,
+                            nombreCliente(cita.paciente),
+                          ]
+                            .filter(Boolean)
+                            .join(" · ")}
+                        />
+                        <Text
+                          fontSize="xs"
+                          fontWeight="semibold"
+                          truncate
+                          textDecoration={
+                            cita.estado === "cancelada"
+                              ? "line-through"
+                              : undefined
+                          }
+                        >
+                          {formatHora(cita.fechaInicio)} · {cita.paciente.nombre}
+                        </Text>
+                      </Flex>
+                      <Flex gap="1" mt="0.5" wrap="wrap">
+                        <Badge
+                          size="xs"
+                          variant={atendida ? "solid" : "subtle"}
+                          colorPalette={atendida ? "success" : "gray"}
+                          gap={atendida ? "1" : undefined}
+                          title={
+                            atendida
+                              ? "La mascota ya fue atendida"
+                              : "La mascota todavía no fue atendida"
+                          }
+                        >
+                          {atendida && <Check size={10} />}
+                          {atendida ? "Atendida" : "Sin atender"}
+                        </Badge>
+                        {recepcion && (
+                          <Badge
+                            size="xs"
+                            variant="subtle"
+                            colorPalette="success"
+                            gap="1"
+                            title="Mascota recepcionada en el local"
+                          >
+                            <Check size={10} />
+                            Recepcionada
+                          </Badge>
+                        )}
+                        {recogida && (
+                          <Badge
+                            size="xs"
+                            variant="subtle"
+                            colorPalette="success"
+                            gap="1"
+                            title="Mascota recogida"
+                          >
+                            <Check size={10} />
+                            Recogida
+                          </Badge>
+                        )}
+                        {retiro && (
+                          <Badge
+                            size="xs"
+                            variant="subtle"
+                            colorPalette="success"
+                            gap="1"
+                            title={
+                              cita.trasladoVuelta === "veterinaria"
+                                ? "Mascota enviada por el chofer"
+                                : "Mascota retirada"
+                            }
+                          >
+                            <Check size={10} />
+                            {textoRetiro}
+                          </Badge>
+                        )}
+                      </Flex>
+                    </Box>
+                  );
+                })}
                 {eventosDia.length > 3 && (
                   <Button
                     size="2xs"
@@ -1508,6 +1937,8 @@ function FormularioCita({
   alGuardar,
   errorDeCargaVeterinarios,
   errorDeCargaMotivos,
+  personal,
+  errorDeCargaPersonal,
 }: {
   cita: CitaAgenda | null;
   fechaHoraInicial: string;
@@ -1519,6 +1950,8 @@ function FormularioCita({
   alGuardar: (datos: DatosCita) => Promise<void>;
   errorDeCargaVeterinarios: string;
   errorDeCargaMotivos: string;
+  personal: PersonalTrasladoAgenda[];
+  errorDeCargaPersonal: string;
 }) {
   const inicial =
     cita?.fechaInicio ??
@@ -1569,6 +2002,34 @@ function FormularioCita({
       : "30",
   );
   const [notas, setNotas] = useState(cita?.notas ?? "");
+  const [trasladoIda, setTrasladoIda] = useState<ModoTrasladoCita>(
+    cita?.trasladoIda ?? "cliente",
+  );
+  const [trasladoVuelta, setTrasladoVuelta] = useState<ModoTrasladoCita>(
+    cita?.trasladoVuelta ?? "cliente",
+  );
+  const [trasladoDireccion, setTrasladoDireccion] = useState(
+    cita?.trasladoDireccion ?? "",
+  );
+  const [trasladoReferencia, setTrasladoReferencia] = useState(
+    cita?.trasladoReferencia ?? "",
+  );
+  const [trasladoHoraRecogida, setTrasladoHoraRecogida] = useState(() =>
+    valorFechaHoraLocal(cita?.trasladoHoraRecogida ?? null),
+  );
+  const [trasladoHoraRetiro, setTrasladoHoraRetiro] = useState(() =>
+    valorFechaHoraLocal(cita?.trasladoHoraRetiro ?? null),
+  );
+  const [personalRecogidaId, setPersonalRecogidaId] = useState(
+    cita?.trasladoPersonalRecogidaId
+      ? String(cita.trasladoPersonalRecogidaId)
+      : "",
+  );
+  const [personalRetiroId, setPersonalRetiroId] = useState(
+    cita?.trasladoPersonalRetiroId
+      ? String(cita.trasladoPersonalRetiroId)
+      : "",
+  );
   const [errorValidacion, setErrorValidacion] = useState("");
   const [busquedaActiva, setBusquedaActiva] = useState(false);
   const [modoNuevo, setModoNuevo] = useState(false);
@@ -1684,6 +2145,32 @@ function FormularioCita({
       return;
     }
 
+    const necesitaTraslado =
+      trasladoIda === "veterinaria" || trasladoVuelta === "veterinaria";
+    if (necesitaTraslado && !trasladoDireccion.trim()) {
+      setErrorValidacion(
+        "Indicá la dirección donde la veterinaria busca o entrega a la mascota.",
+      );
+      return;
+    }
+    const recogidaIso =
+      trasladoIda === "veterinaria"
+        ? isoDesdeFechaHoraLocal(trasladoHoraRecogida)
+        : null;
+    const retiroIso = isoDesdeFechaHoraLocal(trasladoHoraRetiro);
+    if (
+      trasladoIda === "veterinaria" &&
+      trasladoVuelta === "veterinaria" &&
+      recogidaIso &&
+      retiroIso &&
+      new Date(retiroIso).getTime() <= new Date(recogidaIso).getTime()
+    ) {
+      setErrorValidacion(
+        "La hora de retiro debe ser posterior a la hora de recogida.",
+      );
+      return;
+    }
+
     const inicio = fechaHora(fechaDesdeClave(fecha), hora);
     const fin = new Date(
       new Date(inicio).getTime() + Number(duracion) * 60_000,
@@ -1697,6 +2184,22 @@ function FormularioCita({
       fechaInicio: inicio,
       fechaFin: fin,
       notas: notas.trim() || null,
+      traslado: {
+        ida: trasladoIda,
+        vuelta: trasladoVuelta,
+        direccion: necesitaTraslado ? trasladoDireccion.trim() || null : null,
+        referencia: trasladoReferencia.trim() || null,
+        horaRecogida: recogidaIso,
+        horaRetiro: retiroIso,
+        personalRecogidaId:
+          trasladoIda === "veterinaria" && personalRecogidaId
+            ? Number(personalRecogidaId)
+            : null,
+        personalRetiroId:
+          trasladoVuelta === "veterinaria" && personalRetiroId
+            ? Number(personalRetiroId)
+            : null,
+      },
     };
 
     if (paciente) {
@@ -2169,6 +2672,30 @@ function FormularioCita({
             No se pudo cargar el catálogo de motivos: {errorDeCargaMotivos}
           </Text>
         )}
+                <FormularioTraslado
+          valores={{
+            ida: trasladoIda,
+            vuelta: trasladoVuelta,
+            direccion: trasladoDireccion,
+            referencia: trasladoReferencia,
+            horaRecogida: trasladoHoraRecogida,
+            horaRetiro: trasladoHoraRetiro,
+            personalRecogidaId,
+            personalRetiroId,
+          }}
+          cambiar={{
+            ida: setTrasladoIda,
+            vuelta: setTrasladoVuelta,
+            direccion: setTrasladoDireccion,
+            referencia: setTrasladoReferencia,
+            horaRecogida: setTrasladoHoraRecogida,
+            horaRetiro: setTrasladoHoraRetiro,
+            personalRecogidaId: setPersonalRecogidaId,
+            personalRetiroId: setPersonalRetiroId,
+          }}
+          personal={personal}
+          errorPersonal={errorDeCargaPersonal}
+        />
 
         <CampoFormulario etiqueta="Notas internas">
           <Textarea
@@ -2586,24 +3113,40 @@ function AdministrarMotivosDialog({
   );
 }
 
+
 function DetalleCita({
   cita,
   abierto,
   puedeEditar,
   puedeCancelar,
   guardando,
+  guardandoTraslado,
   alCerrar,
   alEditar,
   alCambiarEstado,
+  alActualizarTraslado,
+  alCambiarEstadoTraslado,
+  alMarcarLista,
+  alRecibir,
+  recibiendoMascota,
 }: {
   cita: CitaAgenda | null;
   abierto: boolean;
   puedeEditar: boolean;
   puedeCancelar: boolean;
   guardando: boolean;
+  guardandoTraslado: boolean;
   alCerrar: () => void;
   alEditar: (cita: CitaAgenda) => void;
   alCambiarEstado: (estado: EstadoCita) => void;
+  alActualizarTraslado: (datos: Partial<DatosTrasladoCita>) => void;
+  alCambiarEstadoTraslado: (
+    tramo: "recogida" | "retiro",
+    estado: Exclude<EstadoTrasladoCita, "no_aplica">,
+  ) => void;
+  alMarcarLista: (listo: boolean) => void;
+  alRecibir: () => void;
+  recibiendoMascota: boolean;
 }) {
   const [confirmandoCancelacion, setConfirmandoCancelacion] = useState(false);
 
@@ -2720,6 +3263,17 @@ function DetalleCita({
                   </Text>
                 </Box>
               )}
+
+              <DetalleTrasladoCita
+                cita={cita}
+                puedeEditar={puedeEditar}
+                guardando={guardandoTraslado}
+                alActualizarTraslado={alActualizarTraslado}
+                alCambiarEstadoTraslado={alCambiarEstadoTraslado}
+                alMarcarLista={alMarcarLista}
+                alRecibir={alRecibir}
+                recibiendo={recibiendoMascota}
+              />
 
               <Flex gap="2" wrap="wrap" mt="5">
                 {puedeEditar &&
