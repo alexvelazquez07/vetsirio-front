@@ -1575,20 +1575,24 @@ function TarjetaCita({
           {!compacta && `–${formatHora(cita.fechaFin)}`}
         </Text>
         <Flex ml="auto" align="center" gap="1" flexShrink={0}>
-          {!compacta && !atendida && <InsigniaEstado estado={cita.estado} />}
+          {!compacta && !atendida && !cancelada && (
+            <InsigniaEstado estado={cita.estado} />
+          )}
           <Badge
             size="xs"
-            variant={atendida ? "solid" : "subtle"}
-            colorPalette={atendida ? "success" : "gray"}
-            gap={atendida ? "1" : undefined}
+            variant={atendida || cancelada ? "solid" : "subtle"}
+            colorPalette={atendida ? "success" : cancelada ? "danger" : "gray"}
+            gap={atendida || cancelada ? "1" : undefined}
             title={
-              atendida
-                ? "La mascota ya fue atendida"
-                : "La mascota todavía no fue atendida"
+              cancelada
+                ? "La cita fue cancelada"
+                : atendida
+                  ? "La mascota ya fue atendida"
+                  : "La mascota todavía no fue atendida"
             }
           >
-            {atendida && <Check size={10} />}
-            {atendida ? "Atendida" : "Sin atender"}
+            {cancelada ? <X size={10} /> : atendida && <Check size={10} />}
+            {cancelada ? "Cancelada" : atendida ? "Atendida" : "Sin atender"}
           </Badge>
         </Flex>
       </Flex>
@@ -1798,6 +1802,7 @@ function CalendarioMes({
                 {eventosDia.slice(0, 3).map((cita) => {
                   const recepcion = recepcionCompletadaCita(cita);
                   const atendida = cita.estado === "atendida";
+                  const cancelada = cita.estado === "cancelada";
                   const recogida = recogidaCompletadaCita(cita);
                   const retiro = retiroCompletadoCita(cita);
                   const textoRetiro = retiro
@@ -1850,17 +1855,29 @@ function CalendarioMes({
                       <Flex gap="1" mt="0.5" wrap="wrap">
                         <Badge
                           size="xs"
-                          variant={atendida ? "solid" : "subtle"}
-                          colorPalette={atendida ? "success" : "gray"}
-                          gap={atendida ? "1" : undefined}
+                          variant={atendida || cancelada ? "solid" : "subtle"}
+                          colorPalette={
+                            atendida ? "success" : cancelada ? "danger" : "gray"
+                          }
+                          gap={atendida || cancelada ? "1" : undefined}
                           title={
-                            atendida
-                              ? "La mascota ya fue atendida"
-                              : "La mascota todavía no fue atendida"
+                            cancelada
+                              ? "La cita fue cancelada"
+                              : atendida
+                                ? "La mascota ya fue atendida"
+                                : "La mascota todavía no fue atendida"
                           }
                         >
-                          {atendida && <Check size={10} />}
-                          {atendida ? "Atendida" : "Sin atender"}
+                          {cancelada ? (
+                            <X size={10} />
+                          ) : (
+                            atendida && <Check size={10} />
+                          )}
+                          {cancelada
+                            ? "Cancelada"
+                            : atendida
+                              ? "Atendida"
+                              : "Sin atender"}
                         </Badge>
                         {recepcion && (
                           <Badge
