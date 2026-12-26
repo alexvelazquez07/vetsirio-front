@@ -34,6 +34,7 @@ import {
 import { Alert } from "@/components/ui/alert";
 import { urlFotoPaciente, usePacienteFicha } from "./patients.service";
 import {
+  capitalizar,
   formatCantidad,
   formatFecha,
   formatFechaCalendario,
@@ -43,6 +44,7 @@ import {
   soloDigitos,
 } from "@/lib/formato";
 import type {
+  ActividadFichaMes,
   ClienteResumen,
   FichaCita,
   FichaConsulta,
@@ -106,7 +108,11 @@ function FichaContenido({
   const foto = urlFotoPaciente(paciente.fotoUrl);
   const responsable = paciente.cliente;
   const edad = edadPaciente(paciente);
-  const whatsapp = whatsappUrl(responsable?.whatsapp ?? responsable?.telefono);
+  const telefonoResponsable = responsable?.telefono?.trim() || null;
+  const whatsappResponsable = responsable?.whatsapp?.trim() || null;
+  const telefonoVisible = telefonoResponsable ?? whatsappResponsable;
+  const whatsapp = whatsappUrl(whatsappResponsable ?? telefonoResponsable);
+  const pesoMostrado = resumen.ultimoPeso?.pesoKg ?? paciente.pesoKg;
 
   return (
     <Flex
@@ -211,9 +217,9 @@ function FichaContenido({
                   {nombreResponsable(responsable)}
                 </DatoContacto>
               )}
-              {(responsable?.telefono || responsable?.whatsapp) && (
+              {telefonoVisible && (
                 <DatoContacto icono={<Phone size={14} />}>
-                  {formatTelefono(responsable.telefono ?? responsable.whatsapp)}
+                  {formatTelefono(telefonoVisible)}
                 </DatoContacto>
               )}
               {responsable?.email && (
@@ -243,9 +249,9 @@ function FichaContenido({
                 etiqueta="WhatsApp"
               />
             )}
-            {responsable?.telefono && (
+            {telefonoResponsable && (
               <BotonAccion
-                href={`tel:${soloDigitos(responsable.telefono)}`}
+                href={`tel:${soloDigitos(telefonoResponsable)}`}
                 icono={<Phone size={16} />}
                 etiqueta="Llamar"
               />
@@ -298,7 +304,7 @@ function FichaContenido({
           />
           <TarjetaEstadistica
             icono={<ClipboardList size={17} />}
-            etiqueta="Tratamientos"
+            etiqueta="Tratamientos activos"
             valor={resumen.tratamientosActivos}
             detalle={`${resumen.totalTratamientos} en total`}
             acento={resumen.tratamientosActivos > 0 ? "warning" : undefined}
@@ -317,14 +323,16 @@ function FichaContenido({
             icono={<Weight size={17} />}
             etiqueta="Peso"
             valor={
-              (resumen.ultimoPeso?.pesoKg ?? paciente.pesoKg) !== null
-                ? `${formatCantidad(resumen.ultimoPeso?.pesoKg ?? paciente.pesoKg, 2)} kg`
+              pesoMostrado !== null && pesoMostrado !== undefined
+                ? `${formatCantidad(pesoMostrado, 2)} kg`
                 : "—"
             }
             detalle={
               resumen.ultimoPeso
                 ? `Medido ${formatFecha(resumen.ultimoPeso.fecha)}`
-                : "Sin medición"
+                : pesoMostrado !== null && pesoMostrado !== undefined
+                  ? "Registrado en ficha"
+                  : "Sin medición"
             }
           />
           <TarjetaEstadistica
@@ -358,7 +366,7 @@ function FichaContenido({
             </Tabs.Trigger>
             <Tabs.Trigger value="tratamientos">
               <ClipboardList size={15} /> Tratamientos
-              <Contador>{resumen.tratamientosActivos}</Contador>
+              <Contador>{resumen.totalTratamientos}</Contador>
             </Tabs.Trigger>
             <Tabs.Trigger value="agenda">
               <CalendarDays size={15} /> Agenda
@@ -457,11 +465,18 @@ function FichaContenido({
             {datos.consultas.length === 0 ? (
               <SinDatos texto="Todavía no hay consultas registradas para esta mascota." />
             ) : (
-              <Flex direction="column" gap="3">
-                {datos.consultas.map((consulta) => (
-                  <TarjetaConsulta key={consulta.id} consulta={consulta} />
-                ))}
-              </Flex>
+              <>
+                <NotaRecorte
+                  mostrados={datos.consultas.length}
+                  total={resumen.totalConsultas}
+                  etiqueta="consultas"
+                />
+                <Flex direction="column" gap="3">
+                  {datos.consultas.map((consulta) => (
+                    <TarjetaConsulta key={consulta.id} consulta={consulta} />
+                  ))}
+                </Flex>
+              </>
             )}
           </Tabs.Content>
 
@@ -469,11 +484,18 @@ function FichaContenido({
             {datos.vacunaciones.length === 0 ? (
               <SinDatos texto="No hay vacunas aplicadas." />
             ) : (
-              <Grid templateColumns={{ base: "1fr", md: "repeat(2, minmax(0, 1fr))" }} gap="3">
-                {datos.vacunaciones.map((vacuna) => (
-                  <TarjetaVacuna key={vacuna.id} vacuna={vacuna} />
-                ))}
-              </Grid>
+              <>
+                <NotaRecorte
+                  mostrados={datos.vacunaciones.length}
+                  total={resumen.totalVacunaciones}
+                  etiqueta="vacunas"
+                />
+                <Grid templateColumns={{ base: "1fr", md: "repeat(2, minmax(0, 1fr))" }} gap="3">
+                  {datos.vacunaciones.map((vacuna) => (
+                    <TarjetaVacuna key={vacuna.id} vacuna={vacuna} />
+                  ))}
+                </Grid>
+              </>
             )}
           </Tabs.Content>
 
@@ -481,14 +503,21 @@ function FichaContenido({
             {datos.tratamientos.length === 0 ? (
               <SinDatos texto="No hay tratamientos registrados." />
             ) : (
-              <Flex direction="column" gap="3">
-                {datos.tratamientos.map((tratamiento) => (
-                  <TarjetaTratamiento
-                    key={tratamiento.id}
-                    tratamiento={tratamiento}
-                  />
-                ))}
-              </Flex>
+              <>
+                <NotaRecorte
+                  mostrados={datos.tratamientos.length}
+                  total={resumen.totalTratamientos}
+                  etiqueta="tratamientos"
+                />
+                <Flex direction="column" gap="3">
+                  {datos.tratamientos.map((tratamiento) => (
+                    <TarjetaTratamiento
+                      key={tratamiento.id}
+                      tratamiento={tratamiento}
+                    />
+                  ))}
+                </Flex>
+              </>
             )}
           </Tabs.Content>
 
@@ -524,54 +553,59 @@ function FichaContenido({
             {datos.grooming.length === 0 ? (
               <SinDatos texto="No hay sesiones de grooming registradas." />
             ) : (
-              <Flex direction="column" gap="2">
-                {datos.grooming.map((sesion) => (
-                  <Box
-                    key={sesion.id}
-                    bg="surface"
-                    borderWidth="1px"
-                    borderColor="ink.200"
-                    borderRadius="xl"
-                    p="4"
-                  >
-                    <Flex align="start" gap="3">
-                      <IconoRedondo color="brand">
-                        <Scissors size={16} />
-                      </IconoRedondo>
-                      <Box minW={0} flex="1">
-                        <Flex align="center" gap="2" wrap="wrap">
-                          <Text fontWeight="semibold" color="ink.900">
-                            {sesion.tipoServicio ?? "Sesión de grooming"}
+              <>
+                <NotaRecorte
+                  mostrados={datos.grooming.length}
+                  total={resumen.totalGrooming}
+                  etiqueta="sesiones"
+                />
+                <Flex direction="column" gap="2">
+                  {datos.grooming.map((sesion) => (
+                    <Box
+                      key={sesion.id}
+                      bg="surface"
+                      borderWidth="1px"
+                      borderColor="ink.200"
+                      borderRadius="xl"
+                      p="4"
+                    >
+                      <Flex align="start" gap="3">
+                        <IconoRedondo color="brand">
+                          <Scissors size={16} />
+                        </IconoRedondo>
+                        <Box minW={0} flex="1">
+                          <Flex align="center" gap="2" wrap="wrap">
+                            <Text fontWeight="semibold" color="ink.900">
+                              {sesion.tipoServicio ?? "Sesión de grooming"}
+                            </Text>
+                            <Badge
+                              size="sm"
+                              variant="subtle"
+                              colorPalette={colorEstadoGrooming(sesion.estado)}
+                            >
+                              {etiquetaEstadoGrooming(sesion.estado)}
+                            </Badge>
+                          </Flex>
+                          <Text fontSize="sm" color="ink.500" mt="0.5">
+                            {formatFechaHora(sesion.fechaInicio)}
+                            {sesion.peluquero
+                              ? ` · ${[sesion.peluquero.nombre, sesion.peluquero.apellido].filter(Boolean).join(" ")}`
+                              : ""}
                           </Text>
-                          <Badge
-                            size="sm"
-                            variant="subtle"
-                            colorPalette={
-                              sesion.estado === "finalizada" ? "success" : "info"
-                            }
-                          >
-                            {sesion.estado.replace("_", " ")}
-                          </Badge>
-                        </Flex>
-                        <Text fontSize="sm" color="ink.500" mt="0.5">
-                          {formatFechaHora(sesion.fechaInicio)}
-                          {sesion.peluquero
-                            ? ` · ${[sesion.peluquero.nombre, sesion.peluquero.apellido].filter(Boolean).join(" ")}`
-                            : ""}
+                          {sesion.observaciones && (
+                            <Text fontSize="sm" color="ink.600" mt="1.5">
+                              {sesion.observaciones}
+                            </Text>
+                          )}
+                        </Box>
+                        <Text fontWeight="semibold" color="ink.900" whiteSpace="nowrap">
+                          {formatMoneda(sesion.precio)}
                         </Text>
-                        {sesion.observaciones && (
-                          <Text fontSize="sm" color="ink.600" mt="1.5">
-                            {sesion.observaciones}
-                          </Text>
-                        )}
-                      </Box>
-                      <Text fontWeight="semibold" color="ink.900" whiteSpace="nowrap">
-                        {formatMoneda(sesion.precio)}
-                      </Text>
-                    </Flex>
-                  </Box>
-                ))}
-              </Flex>
+                      </Flex>
+                    </Box>
+                  ))}
+                </Flex>
+              </>
             )}
           </Tabs.Content>
         </Tabs.Root>
@@ -724,6 +758,7 @@ function BotonAccion({
       color="white"
       whiteSpace="nowrap"
       _hover={{ bg: "whiteAlpha.300", textDecoration: "none" }}
+      _focusVisible={{ outline: "2px solid white", outlineOffset: "2px" }}
     >
       {icono}
       {etiqueta}
@@ -790,8 +825,25 @@ function TarjetaEstadistica({
   );
 }
 
-function GraficoActividad({ actividad }: { actividad: { mes: string; consultas: number }[] }) {
-  const maximo = Math.max(1, ...actividad.map((item) => item.consultas));
+type ClaveSerieActividad = Exclude<keyof ActividadFichaMes, "mes" | "total">;
+
+interface SerieActividad {
+  clave: ClaveSerieActividad;
+  etiqueta: string;
+  color: string;
+}
+
+const SERIES_ACTIVIDAD: readonly SerieActividad[] = [
+  { clave: "consultas", etiqueta: "Consultas", color: "brand.500" },
+  { clave: "vacunaciones", etiqueta: "Vacunas", color: "info.500" },
+  { clave: "tratamientos", etiqueta: "Tratamientos", color: "warning.500" },
+  { clave: "citas", etiqueta: "Citas", color: "success.500" },
+  { clave: "grooming", etiqueta: "Grooming", color: "purple.500" },
+  { clave: "hospedajes", etiqueta: "Hospedaje", color: "danger.500" },
+];
+
+function GraficoActividad({ actividad }: { actividad: ActividadFichaMes[] }) {
+  const maximo = Math.max(1, ...actividad.map((item) => item.total));
 
   return (
     <Box
@@ -802,34 +854,91 @@ function GraficoActividad({ actividad }: { actividad: { mes: string; consultas: 
       p="4"
       boxShadow="xs"
     >
-      <Flex align="end" gap={{ base: "2", md: "3" }} h="28">
+      <Flex align="stretch" gap={{ base: "2", md: "3" }} h="36">
         {actividad.map((item) => {
-          const altura = Math.max(6, Math.round((item.consultas / maximo) * 100));
+          const altura =
+            item.total === 0
+              ? 0
+              : Math.max(8, Math.round((item.total / maximo) * 100));
+          const descripcion = descripcionActividad(item);
 
           return (
-            <Flex key={item.mes} direction="column" align="center" flex="1" gap="2" h="full" justify="end">
-              <Text fontSize="xs" fontWeight="semibold" color="ink.700">
-                {item.consultas}
+            <Flex
+              key={item.mes}
+              direction="column"
+              align="center"
+              flex="1"
+              minW="0"
+              gap="2"
+              h="full"
+              role="img"
+              aria-label={descripcion}
+              title={descripcion}
+            >
+              <Text
+                fontSize="xs"
+                fontWeight="semibold"
+                color={item.total === 0 ? "ink.400" : "ink.700"}
+                fontVariantNumeric="tabular-nums"
+              >
+                {item.total}
               </Text>
               <Box
+                flex="1"
                 w="full"
-                maxW="10"
-                h={`${altura}%`}
-                minH="1.5"
-                borderRadius="md"
-                bg={
-                  item.consultas === 0
-                    ? "ink.100"
-                    : "linear-gradient(180deg, var(--chakra-colors-brand-400), var(--chakra-colors-brand-600))"
-                }
-                transition="height 0.3s ease"
-              />
-              <Text fontSize="xs" color="ink.500" textTransform="capitalize">
+                minH="0"
+                display="flex"
+                alignItems="flex-end"
+                justifyContent="center"
+              >
+                {item.total === 0 ? (
+                  <Box w="full" maxW="10" h="1.5" borderRadius="md" bg="ink.100" />
+                ) : (
+                  <Flex
+                    direction="column-reverse"
+                    w="full"
+                    maxW="10"
+                    h={`${altura}%`}
+                    minH="2"
+                    borderRadius="md"
+                    overflow="hidden"
+                    gap="0.5"
+                    transition="height 0.3s ease"
+                  >
+                    {SERIES_ACTIVIDAD.filter(
+                      (serie) => item[serie.clave] > 0,
+                    ).map((serie) => (
+                      <Box
+                        key={serie.clave}
+                        flex={`${item[serie.clave]} 1 0`}
+                        bg={serie.color}
+                      />
+                    ))}
+                  </Flex>
+                )}
+              </Box>
+              <Text
+                fontSize="xs"
+                color="ink.500"
+                textTransform="capitalize"
+                whiteSpace="nowrap"
+              >
                 {nombreMes(item.mes)}
               </Text>
             </Flex>
           );
         })}
+      </Flex>
+
+      <Flex mt="4" gap="3" wrap="wrap">
+        {SERIES_ACTIVIDAD.map((serie) => (
+          <Flex key={serie.clave} align="center" gap="1.5">
+            <Box w="2" h="2" borderRadius="sm" bg={serie.color} flexShrink={0} />
+            <Text fontSize="xs" color="ink.500">
+              {serie.etiqueta}
+            </Text>
+          </Flex>
+        ))}
       </Flex>
     </Box>
   );
@@ -1018,8 +1127,9 @@ function SignoVital({ etiqueta, valor }: { etiqueta: string; valor: string }) {
 /* ── Vacunas ───────────────────────────────────────────────────────────── */
 
 function TarjetaVacuna({ vacuna }: { vacuna: FichaVacunacion }) {
-  const proxima = vacuna.fechaProxima ? new Date(vacuna.fechaProxima) : null;
-  const vencida = proxima ? yaPaso(proxima) : false;
+  const vencida = vacuna.fechaProxima
+    ? fechaVencida(vacuna.fechaProxima)
+    : false;
 
   return (
     <Box bg="surface" borderWidth="1px" borderColor="ink.200" borderRadius="xl" p="4" boxShadow="xs">
@@ -1170,7 +1280,14 @@ function FilaCita({ cita, pasada = false }: { cita: FichaCita; pasada?: boolean 
 
 function FichaCargando({ onVolver }: { onVolver: () => void }) {
   return (
-    <Flex direction="column" h="full" bg="ink.50">
+    <Flex
+      direction="column"
+      h="full"
+      bg="ink.50"
+      role="status"
+      aria-label="Cargando ficha del paciente"
+      aria-busy="true"
+    >
       <Box
         px={{ base: "4", md: "7" }}
         py="5"
@@ -1218,6 +1335,7 @@ function CabeceraVolver({ onVolver }: { onVolver: () => void }) {
         bg="ink.100"
         color="ink.700"
         _hover={{ bg: "ink.200" }}
+        _focusVisible={{ outline: "2px solid", outlineColor: "brand.500", outlineOffset: "2px" }}
       >
         <ArrowLeft size={18} />
       </chakra.button>
@@ -1300,14 +1418,32 @@ function Contador({ children }: { children: React.ReactNode }) {
   );
 }
 
+function NotaRecorte({
+  mostrados,
+  total,
+  etiqueta,
+}: {
+  mostrados: number;
+  total: number;
+  etiqueta: string;
+}) {
+  if (total <= mostrados) return null;
+
+  return (
+    <Text fontSize="xs" color="ink.500" mb="2">
+      Mostrando {mostrados} de {total} {etiqueta}.
+    </Text>
+  );
+}
+
 /* ── Utilidades ────────────────────────────────────────────────────────── */
 
 function nombreResponsable(cliente: ClienteResumen) {
-  return (
-    cliente.razonSocial ??
-    [cliente.nombres, cliente.apellidos].filter(Boolean).join(" ") ??
-    cliente.documento
-  );
+  const nombre =
+    cliente.razonSocial?.trim() ||
+    [cliente.nombres, cliente.apellidos].filter(Boolean).join(" ").trim();
+
+  return nombre || cliente.documento;
 }
 
 function whatsappUrl(telefono: string | null | undefined) {
@@ -1316,9 +1452,28 @@ function whatsappUrl(telefono: string | null | undefined) {
   return `https://wa.me/${digitos.startsWith("0") ? `595${digitos.slice(1)}` : digitos}`;
 }
 
-/** Compara contra el reloj actual fuera del árbol de render. */
-function yaPaso(fecha: Date) {
-  return fecha.getTime() < Date.now();
+const FORMATO_DIA = new Intl.DateTimeFormat("en-CA", {
+  timeZone: "America/Asuncion",
+  year: "numeric",
+  month: "2-digit",
+  day: "2-digit",
+});
+
+/**
+ * Las fechas `@db.Date` llegan como medianoche UTC. Se comparan por día
+ * calendario paraguayo para que la dosis que vence hoy no figure vencida.
+ */
+function fechaVencida(fecha: string | Date) {
+  const partes = FORMATO_DIA.formatToParts(new Date());
+  const valor = (tipo: string) =>
+    partes.find((parte) => parte.type === tipo)?.value ?? "";
+  const hoy = `${valor("year")}-${valor("month")}-${valor("day")}`;
+  const dia = (typeof fecha === "string" ? fecha : fecha.toISOString()).slice(
+    0,
+    10,
+  );
+
+  return dia < hoy;
 }
 
 function edadPaciente(paciente: PacienteFicha) {
@@ -1340,9 +1495,29 @@ function edadPaciente(paciente: PacienteFicha) {
 
 function nombreMes(clave: string) {
   const [anio, mes] = clave.split("-").map(Number);
-  return new Date(anio, mes - 1, 1).toLocaleDateString("es-PY", {
+  return new Date(Date.UTC(anio, mes - 1, 15)).toLocaleDateString("es-PY", {
     month: "short",
+    timeZone: "UTC",
   });
+}
+
+function etiquetaMes(clave: string) {
+  const [anio, mes] = clave.split("-").map(Number);
+  return new Date(Date.UTC(anio, mes - 1, 15)).toLocaleDateString("es-PY", {
+    month: "long",
+    year: "numeric",
+    timeZone: "UTC",
+  });
+}
+
+function descripcionActividad(item: ActividadFichaMes) {
+  const detalle = SERIES_ACTIVIDAD.filter((serie) => item[serie.clave] > 0)
+    .map((serie) => `${item[serie.clave]} ${serie.etiqueta.toLowerCase()}`)
+    .join(", ");
+
+  return `${etiquetaMes(item.mes)}: ${item.total} ${
+    item.total === 1 ? "actividad" : "actividades"
+  }${detalle ? ` (${detalle})` : ""}`;
 }
 
 function etiquetaEstadoConsulta(estado: FichaConsulta["estado"]) {
@@ -1375,6 +1550,21 @@ function etiquetaEstadoCita(estado: string) {
     no_asistio: "No asistió",
   };
   return etiquetas[estado] ?? estado;
+}
+
+function etiquetaEstadoGrooming(estado: string) {
+  const etiquetas: Record<string, string> = {
+    en_proceso: "En proceso",
+    finalizada: "Finalizada",
+    cancelada: "Cancelada",
+  };
+  return etiquetas[estado] ?? capitalizar(estado.replaceAll("_", " "));
+}
+
+function colorEstadoGrooming(estado: string) {
+  if (estado === "finalizada") return "success";
+  if (estado === "cancelada") return "gray";
+  return "info";
 }
 
 function colorEstadoCita(estado: string) {
