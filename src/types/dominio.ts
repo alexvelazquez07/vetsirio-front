@@ -353,6 +353,17 @@ export interface FichaGrooming {
   peluquero: Pick<Usuario, "id" | "nombre" | "apellido"> | null;
 }
 
+export interface ActividadFichaMes {
+  mes: string;
+  total: number;
+  consultas: number;
+  vacunaciones: number;
+  tratamientos: number;
+  citas: number;
+  grooming: number;
+  hospedajes: number;
+}
+
 export interface ResumenFichaPaciente {
   totalConsultas: number;
   totalVacunaciones: number;
@@ -364,7 +375,7 @@ export interface ResumenFichaPaciente {
   proximaCita: FichaCita | null;
   proximaVacuna: FichaVacunacion | null;
   ultimoPeso: { pesoKg: string | number; fecha: string } | null;
-  actividad: { mes: string; consultas: number }[];
+  actividad: ActividadFichaMes[];
 }
 
 /** Respuesta agregada de `GET /pacientes/:id/ficha`. */
