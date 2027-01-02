@@ -1,4 +1,8 @@
-# React + TypeScript + Vite
+# VetSirio — Frontend
+
+Sistema de gestión veterinaria desarrollado por **Sirio System**.
+
+## React + TypeScript + Vite
 
 This template provides a minimal setup to get React working in Vite with HMR and some Oxlint rules.
 

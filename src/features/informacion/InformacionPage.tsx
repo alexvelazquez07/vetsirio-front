@@ -25,6 +25,7 @@ import type { LucideIcon } from "lucide-react";
 import { Link } from "react-router-dom";
 
 import { useLogoVetSirio } from "@/features/auth/useLogoVetSirio";
+import { CreditoSirio } from "@/components/layout/CreditoSirio";
 import capturaSistema from "@/assets/img/agenda.png";
 import { GRUPOS_INFO, type ModuloInfo } from "./informacion.contenido";
 
@@ -515,20 +516,39 @@ export function InformacionPage() {
         py="6"
       >
         <Container maxW="7xl" px={{ base: "4", md: "6" }}>
-          <Flex align="center" justify="space-between" gap="4" wrap="wrap">
-            <Text fontSize="xs" color="ink.500">
-              VetSirio — Gestión veterinaria para tu clínica.
+          <Flex
+            direction={{ base: "column", md: "row" }}
+            align="center"
+            justify={{ base: "center", md: "space-between" }}
+            gap={{ base: "4", md: "6" }}
+            textAlign={{ base: "center", md: "left" }}
+          >
+            <Text
+              fontSize="xs"
+              color="ink.500"
+              flex={{ md: "1" }}
+              textAlign={{ base: "center", md: "left" }}
+            >
+              <chakra.span fontWeight="semibold" color="ink.700">
+                VetSirio
+              </chakra.span>{" "}
+              — Gestión veterinaria para tu clínica.
             </Text>
-            <Link to="/login">
-              <Text
-                fontSize="xs"
-                color="brand.fg"
-                fontWeight="semibold"
-                _hover={{ textDecoration: "underline" }}
-              >
-                Volver al inicio de sesión
-              </Text>
-            </Link>
+
+            <CreditoSirio />
+
+            <Flex justify={{ base: "center", md: "flex-end" }} flex={{ md: "1" }}>
+              <Link to="/login">
+                <Text
+                  fontSize="xs"
+                  color="brand.fg"
+                  fontWeight="semibold"
+                  _hover={{ textDecoration: "underline" }}
+                >
+                  Volver al inicio de sesión
+                </Text>
+              </Link>
+            </Flex>
           </Flex>
         </Container>
       </Box>

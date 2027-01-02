@@ -7,6 +7,7 @@ import { NavLink, useLocation } from "react-router-dom";
 import isotipo from "@/assets/img/03_isotipo_V_oscuro.png";
 import { DrawerRoot, DrawerBackdrop, DrawerBody, DrawerContent } from "@/components/ui/drawer";
 import { useAuth } from "@/features/auth/auth.store";
+import { CreditoSirio } from "./CreditoSirio";
 import { MENU, type GrupoMenu } from "@/routes/menu";
 
 /**
@@ -174,6 +175,19 @@ export function Sidebar({ colapsada, onNavegar, mostrarMarca = true }: SidebarPr
           </Accordion.Root>
         )}
       </Box>
+
+      {/* Crédito del desarrollo: queda siempre visible al pie de la barra. */}
+      <Flex
+        align="center"
+        justify="center"
+        px={colapsada ? "0" : "4"}
+        py="3"
+        flexShrink={0}
+        borderTopWidth="1px"
+        borderColor="whiteAlpha.100"
+      >
+        <CreditoSirio tono="oscuro" compacto={colapsada} />
+      </Flex>
 
       {/*
         El avatar y el cierre de sesión no viven acá: están en la barra
