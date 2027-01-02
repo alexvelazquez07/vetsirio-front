@@ -5,6 +5,7 @@ import { Outlet, useLocation } from "react-router-dom";
 import { ProveedorSalida } from "@/features/auth/salida.store";
 import { BannerTrial } from "@/features/subscription/BannerTrial";
 import { BienvenidaSesion } from "./BienvenidaSesion";
+import { CreditoSirio } from "./CreditoSirio";
 import { SidebarDesktop, SidebarMovil } from "./Sidebar";
 import { TopBar } from "./TopBar";
 
@@ -86,6 +87,20 @@ function Estructura() {
         >
           <Outlet />
         </Box>
+
+        {/* En escritorio el crédito vive al pie del sidebar; en móvil, donde
+            el sidebar está oculto tras el drawer, se muestra acá. */}
+        <Flex
+          as="footer"
+          display={{ base: "flex", lg: "none" }}
+          justify="center"
+          px="4"
+          py="4"
+          borderTopWidth="1px"
+          borderColor="ink.200"
+        >
+          <CreditoSirio />
+        </Flex>
       </Flex>
     </Flex>
   );
