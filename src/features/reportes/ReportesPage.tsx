@@ -11,6 +11,7 @@ import {
 import { useIsFetching, useQueryClient } from "@tanstack/react-query";
 import {
   Boxes,
+  CalendarDays,
   ChartColumn,
   ClipboardCheck,
   Receipt,
@@ -26,6 +27,7 @@ import { Alert } from "@/components/ui/alert";
 import { useAuth } from "@/features/auth/auth.store";
 
 import { AtencionReporte } from "./AtencionReporte";
+import { CitasReporte } from "./CitasReporte";
 import { ClientesReporte } from "./ClientesReporte";
 import { ConteoFisico } from "./ConteoFisico";
 import { FinanzasReporte } from "./FinanzasReporte";
@@ -48,6 +50,7 @@ type Pestana =
   | "inventario"
   | "conteo"
   | "finanzas"
+  | "citas"
   | "atencion";
 
 const PESTANAS: { valor: Pestana; etiqueta: string; icono: typeof ChartColumn }[] =
@@ -58,6 +61,7 @@ const PESTANAS: { valor: Pestana; etiqueta: string; icono: typeof ChartColumn }[
     { valor: "inventario", etiqueta: "Inventario", icono: Boxes },
     { valor: "conteo", etiqueta: "Conteo físico", icono: ClipboardCheck },
     { valor: "finanzas", etiqueta: "Finanzas", icono: Wallet },
+    { valor: "citas", etiqueta: "Citas", icono: CalendarDays },
     { valor: "atencion", etiqueta: "Atención", icono: Stethoscope },
   ];
 
@@ -66,7 +70,7 @@ const PESTANAS: { valor: Pestana; etiqueta: string; icono: typeof ChartColumn }[
  *
  * El período es único para todas las pestañas: cambiar la fecha y recorrer los
  * reportes es el flujo real de un dueño que mira el mes. Cada pestaña se monta
- * recién cuando se abre, así no se disparan siete consultas al entrar.
+ * recién cuando se abre, así no se disparan todas las consultas al entrar.
  */
 export function ReportesPage() {
   const { puede } = useAuth();
@@ -104,7 +108,7 @@ export function ReportesPage() {
     <Box>
       <PageHeader
         titulo="Reportes"
-        descripcion="Ventas, clientes, inventario, finanzas y atención en un solo lugar."
+        descripcion="Ventas, clientes, citas, inventario, finanzas y atención en un solo lugar."
         migas={["Gestión", "Reportes"]}
         acciones={
           <Button
@@ -264,6 +268,14 @@ export function ReportesPage() {
 
           {pestana === "finanzas" && (
             <FinanzasReporte
+              filtros={filtros}
+              etiquetaPeriodo={etiqueta}
+              puedeExportar={puedeExportar}
+            />
+          )}
+
+          {pestana === "citas" && (
+            <CitasReporte
               filtros={filtros}
               etiquetaPeriodo={etiqueta}
               puedeExportar={puedeExportar}

@@ -289,6 +289,65 @@ export interface ReporteFinanzas {
   };
 }
 
+/* ───────────────────────────── Citas ───────────────────────────── */
+
+export interface PuntoSerieCitas {
+  periodo: string;
+  etiqueta: string;
+  total: number;
+  atendidas: number;
+  canceladas: number;
+  noAsistio: number;
+}
+
+export interface ReporteCitas {
+  generadoEn: string;
+  periodo: PeriodoReporte;
+  agrupacion: AgrupacionReporte;
+  resumen: {
+    total: number;
+    atendidas: number;
+    pendientes: number;
+    canceladas: number;
+    noAsistio: number;
+    tasaAsistencia: number;
+    tasaCancelacion: number;
+    tasaNoAsistencia: number;
+  };
+  variacion: {
+    total: number | null;
+    atendidas: number | null;
+    tasaAsistencia: number | null;
+  };
+  serie: PuntoSerieCitas[];
+  citasPorEstado: GrupoMonto[];
+  citasPorMotivo: Array<{
+    id: number;
+    nombre: string;
+    color: string;
+    cantidad: number;
+  }>;
+  citasPorVeterinario: Array<{
+    id: number;
+    nombre: string;
+    total: number;
+    atendidas: number;
+    canceladas: number;
+    noAsistio: number;
+    tasaAsistencia: number;
+  }>;
+  citasPorDiaSemana: Array<{
+    dia: number;
+    etiqueta: string;
+    cantidad: number;
+  }>;
+  citasPorHora: Array<{
+    horaInicio: number;
+    etiqueta: string;
+    cantidad: number;
+  }>;
+}
+
 /* ───────────────────────────── Atención ───────────────────────────── */
 
 export interface ReporteAtencion {
@@ -333,6 +392,10 @@ export interface FiltrosReporte {
 }
 
 export interface FiltrosReporteVentas extends FiltrosReporte {
+  agrupacion?: AgrupacionReporte;
+}
+
+export interface FiltrosReporteCitas extends FiltrosReporte {
   agrupacion?: AgrupacionReporte;
 }
 
@@ -383,6 +446,22 @@ export function useReporteVentas(filtros: FiltrosReporteVentas) {
     queryFn: () =>
       http.get<ReporteVentas>(
         `/reportes/ventas${construirQuery({
+          desde: filtros.desde,
+          hasta: filtros.hasta,
+          agrupacion: filtros.agrupacion,
+        })}`,
+      ),
+    staleTime: 30_000,
+    placeholderData: (anterior) => anterior,
+  });
+}
+
+export function useReporteCitas(filtros: FiltrosReporteCitas) {
+  return useQuery({
+    queryKey: ["reportes", "citas", filtros],
+    queryFn: () =>
+      http.get<ReporteCitas>(
+        `/reportes/citas${construirQuery({
           desde: filtros.desde,
           hasta: filtros.hasta,
           agrupacion: filtros.agrupacion,

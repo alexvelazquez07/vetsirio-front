@@ -18,6 +18,7 @@ import { Link, useNavigate, useSearchParams } from "react-router-dom";
 import logoLoginTransparente from "@/assets/img/06_logo_pantalla_login_transparente.png";
 import { useLogoVetSirio } from "@/features/auth/useLogoVetSirio";
 import { LoginLoading } from "@/components/auth/LoginLoading";
+import { CreditoSirio } from "@/components/layout/CreditoSirio";
 import { Alert } from "@/components/ui/alert";
 import { Checkbox } from "@/components/ui/checkbox";
 import { useAuth } from "@/features/auth/auth.store";
@@ -400,6 +401,19 @@ export function LoginPage() {
           <Text textAlign="center" color="ink.400" mt="3" fontSize="xs">
             Período de prueba gratuito
           </Text>
+
+          {/* En escritorio el crédito vive en el panel oscuro; en móvil ese
+              panel no se ve, así que se repite acá debajo del formulario. */}
+          <Flex
+            display={{ base: "flex", lg: "none" }}
+            justify="center"
+            mt="6"
+            pt="5"
+            borderTopWidth="1px"
+            borderColor="ink.200"
+          >
+            <CreditoSirio />
+          </Flex>
         </Box>
       </Flex>
 
@@ -491,6 +505,16 @@ function PanelMarca() {
             Agenda · Historia clínica · Inventario · Facturación
           </Text>
         </Box>
+
+        <Flex
+          mt="5"
+          pt="4"
+          justify="center"
+          borderTopWidth="1px"
+          borderColor="whiteAlpha.100"
+        >
+          <CreditoSirio tono="oscuro" />
+        </Flex>
       </Flex>
     </Box>
   );
